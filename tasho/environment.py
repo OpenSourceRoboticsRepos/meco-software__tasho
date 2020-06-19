@@ -29,10 +29,12 @@ class Environment:
             _className = value.__class__.__name__
 
             if _className == "Cube":
-                print("*********** THIS IS A CUBE ************")
+                # TODO: Fix how the following method is called.
+                # There should be a better way, giving the Cube class variables
                 objectID = world_simulator.add_object_urdf(position = value.position, orientation = value.orientation, urdf = value.urdf, fixedBase = value.fixed, globalScaling = value.length)
             elif _className == "Box":
-                print("*********** THIS IS A BOX ************")
+                # TODO: Fix how the following method is called
+                # There should be a better way, giving the Box class variables
                 objectID = world_simulator.add_object_urdf(position = value.position, orientation = value.orientation, urdf = value.urdf, fixedBase = value.fixed, globalScaling = value.height)
 
 class Object:
