@@ -34,6 +34,7 @@ class TestTask(unittest.TestCase):
         t, x_val= sol.sample(x, grid='control')
 
         ## Test function generation/save
+        
         # tc.generate_function(name = 'opti_o', save=True, codegen=False)
         #
         # loaded_func = cs.Function.load('opti_o.casadi')
@@ -41,7 +42,7 @@ class TestTask(unittest.TestCase):
         # self.assertAlmostEqual( final_x, x_val[-1], 10, "Function save/load - final position test failed")
         #
         # remove('opti_o.casadi')
-        
+
 
 
 if __name__ == '__main__':
