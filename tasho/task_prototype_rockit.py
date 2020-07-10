@@ -248,7 +248,11 @@ class task_context:
 
 		ocp = self.ocp
 		disc_method = settings['discretization method']
-		N = settings['horizon size']
+
+		if 'horizon size' not in settings:
+			N = 1
+		else:
+			N = settings['horizon size']
 
 		if 'order' not in settings:
 			M = 1
@@ -259,6 +263,8 @@ class task_context:
 			ocp.method(MultipleShooting(N = N, M = M, intg = settings['integration']))
 		elif disc_method == 'single shooting':
 			ocp.method(SingleShooting(N = N, M = M, intg = settings['integration']))
+		elif disc_method == 'acados':
+			ocp.method(settings['acados interface'])
 		else:
 			print("ERROR: discretization with " + settings['discretization_method'] + " is not defined")
 

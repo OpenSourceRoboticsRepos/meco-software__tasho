@@ -7,6 +7,7 @@ from tasho import robot as rob
 import casadi as cs
 from casadi import pi, cos, sin, vertcat, horzcat, DM, SX, MX, transpose, jacobian
 from rockit import MultipleShooting, Ocp
+from rockit.acados_interface import AcadosInterface
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -49,7 +50,11 @@ if __name__ == '__main__':
 	tc.set_ocp_solver('ipopt')
 	tc.ocp.set_value(q0, [0]*7)
 	tc.ocp.set_value(q_dot0, [0]*7)
-	disc_settings = {'discretization method': 'multiple shooting', 'horizon size': horizon_size, 'order':1, 'integration':'rk'}
+
+	acados_interface = AcadosInterface(N=10,qp_solver='PARTIAL_CONDENSING_HPIPM',nlp_solver_max_iter=200,hessian_approx='EXACT',regularize_method = 'CONVEXIFY',integrator_type='ERK',nlp_solver_type='SQP',qp_solver_cond_N=10)
+
+	# disc_settings = {'discretization method': 'multiple shooting', 'horizon size': horizon_size, 'order':1, 'integration':'rk'}
+	disc_settings = {'discretization method': 'acados', 'acados interface': acados_interface}
 	tc.set_discretization_settings(disc_settings)
 	sol = tc.solve_ocp()
 
@@ -58,7 +63,6 @@ if __name__ == '__main__':
 	print(robot.fk(q_sol[-1,:])[7])
 
 	#--------------------------------------------------------------
-	print("\n\nACADOS #############################\n")
 	# # create ocp object to formulate the OCP
 	# ocp = AcadosOcp()
 	#
