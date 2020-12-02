@@ -146,11 +146,11 @@ class task_context:
 
 			if variable_type == 'state' or variable_type == 'control':
 				slack_variable = self.create_expression('slack_path_con', 'control', expression.shape)
-				ocp.subject_to(-slack_variable <= (expression - reference <= slack_variable))
+				ocp.subject_to(-slack_variable <= (expression - reference <= slack_variable), include_last=False)
 				ocp.add_objective(ocp.sum(slack_variable)*weight)
 			elif variable_type == 'variable':
 				slack_variable = self.create_expression('slack', 'variable', expression.shape)
-				ocp.subject_to(-slack_variable <= (expression - reference <= slack_variable))
+				ocp.subject_to(-slack_variable <= (expression - reference <= slack_variable), include_last=False)
 				ocp.add_objective(ocp.at_t0(slack_variable)*weight)
 			else:
 				raise Exception("invalid variable type. Must be 'state', 'control' or 'variable")
@@ -253,8 +253,8 @@ class task_context:
 								elif path_con['norm'] == 'L1':
 									cos_theta_error = (rot_error[0,0] +  rot_error[1,1] + rot_error[2,2] - 2)*0.5
 									slack_variable = self.create_expression('slack_final_frame', 'control', (4,1))
-									ocp.subject_to(-slack_variable[0:3] <= (trans_error <= slack_variable[0:3]),include_last="auto")
-									ocp.subject_to(-slack_variable[3] <= (cos_theta_error - 1 <= slack_variable[3]),include_last="auto")
+									ocp.subject_to(-slack_variable[0:3] <= (trans_error <= slack_variable[0:3]),include_last=False)
+									ocp.subject_to(-slack_variable[3] <= (cos_theta_error - 1 <= slack_variable[3]),include_last=False)
 									ocp.add_objective(ocp.sum((slack_variable[0] + slack_variable[1] + slack_variable[2]))*path_con['trans_gain'])
 									ocp.add_objective(ocp.sum(slack_variable[3])*3*path_con['rot_gain'])
 								else:
@@ -265,7 +265,7 @@ class task_context:
 						elif path_con['norm'] == 'L1':
 							# print("L1 norm added")
 							slack_variable = self.create_expression('slack_path_con', 'control', path_con['expression'].shape)
-							ocp.subject_to(-slack_variable <= (path_con['reference'] - path_con['expression'] <= slack_variable))
+							ocp.subject_to(-slack_variable <= (path_con['reference'] - path_con['expression'] <= slack_variable), include_last=False)
 							ocp.add_objective(ocp.sum(slack_variable)*path_con['gain'])
 					elif path_con['hard']:
 
@@ -281,8 +281,8 @@ class task_context:
 							ocp.add_objective(ocp.sum(con_violation**2)*path_con['gain'])
 						elif path_con['norm'] == 'L1':
 							slack_variable = self.create_expression('slack_path_con', 'control', path_con['expression'].shape)
-							ocp.subject_to(path_con['expression'] - path_con['upper_limits'] <= slack_variable)
-							ocp.subject_to(0 >= -slack_variable)
+							ocp.subject_to(path_con['expression'] - path_con['upper_limits'] <= slack_variable, include_last=False)
+							ocp.subject_to(slack_variable>=0)
 							ocp.add_objective(ocp.sum(slack_variable)*path_con['gain'])
 
 				elif 'lub' in path_con:

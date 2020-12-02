@@ -70,13 +70,13 @@ if __name__ == '__main__':
 
 	#Add collision avoidance constraint
 	envelopes = kuka_envelope_fun(q)
-	# for i in range(4,6):
-		# ball = {'center':envelopes[0:3, i], 'radius':envelopes[3,i]}
-		# distance = dist_computation.dist_sphere_box(ball, cube)
-		# distance = dist_computation.dist_spheres(ball_obs, ball)
+	for i in range(4,6):
+		ball = {'center':envelopes[0:3, i], 'radius':envelopes[3,i]}
+		distance = dist_computation.dist_sphere_box(ball, cube)
+		distance = dist_computation.dist_spheres(ball_obs, ball)
 		# tc.add_task_constraint({'path_constraints':[{'hard':True, 'inequality':True, 'expression':-distance, 'upper_limits':-0.05}]})
 		# tc.ocp.subject_to(distance >= 0.02, grid = 'control')
-		# tc.add_task_constraint({'path_constraints':[{'inequality':True, 'hard':False, 'expression':-distance, 'upper_limits':-0.02, 'gain':100, 'norm':'L1'}]})
+		tc.add_task_constraint({'path_constraints':[{'inequality':True, 'hard':False, 'expression':-distance, 'upper_limits':-0.02, 'gain':100, 'norm':'L1'}]})
 	vel_regularization = {'hard': False, 'expression':q_dot, 'reference':0, 'gain':0.01, 'norm':'L2'}
 	acc_regularization = {'hard': False, 'expression':q_ddot, 'reference':0, 'gain':0.01, 'norm':'L2'}
 	# torque_regularization = {'hard': False, 'expression':tau, 'reference':0, 'gain':0.01}
