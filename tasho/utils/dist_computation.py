@@ -29,7 +29,12 @@ def dist_sphere_box(sphere, box, vector = False):
 	maxs = -(box['xyz_len'] + sphere['radius']) - diff
 	dist_surfaces = cs.vertcat(mins, maxs)
 
-	dist = cs.mmax(dist_surfaces)
+	def mmax_differentiable(expr):
+		x = cs.SX.sym("x", expr.sparsity())
+		temp = cs.Function("temp",[x],[cs.mmax(x)])
+		return temp(expr)
+
+	dist = mmax_differentiable(dist_surfaces)
 
 	if not vector:
 		return dist

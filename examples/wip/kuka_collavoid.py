@@ -97,7 +97,7 @@ if __name__ == '__main__':
 	#tc.set_ocp_solver('ipopt', {'ipopt':{"max_iter": 1000, 'hessian_approximation':'limited-memory', 'limited_memory_max_history' : 5, 'tol':1e-3}})
 	#disc_settings = {'discretization method': 'multiple shooting', 'horizon size': horizon_size, 'order':1, 'integration':'rk'}
 	#tc.set_discretization_settings(disc_settings)
-	acados_interface = AcadosInterface(N=horizon_size,qp_solver='PARTIAL_CONDENSING_HPIPM',nlp_solver_max_iter=200,hessian_approx='EXACT',regularize_method = 'CONVEXIFY',integrator_type='ERK',nlp_solver_type='SQP',qp_solver_cond_N=horizon_size)
+	acados_interface = AcadosInterface(N=horizon_size,expand=True,qp_solver='PARTIAL_CONDENSING_HPIPM',nlp_solver_max_iter=200,hessian_approx='EXACT',regularize_method = 'CONVEXIFY',integrator_type='ERK',nlp_solver_type='SQP',qp_solver_cond_N=horizon_size)
 	tc.ocp.method(acados_interface)
 	sol = tc.solve_ocp()
 
