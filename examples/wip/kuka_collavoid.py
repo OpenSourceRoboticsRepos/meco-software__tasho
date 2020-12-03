@@ -59,10 +59,10 @@ if __name__ == '__main__':
 
 
 	# final_pos = {'hard':True, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal}
-	final_pos = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':20, 'trans_gain':20, 'norm':'L1'}
+	# final_pos = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':20, 'trans_gain':20, 'norm':'L1'}
 	# final_pos = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':1, 'trans_gain':10, 'norm':'L2'}
 	
-	terminal_cost_soft = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':10, 'trans_gain':10, 'norm':'L1'}
+	# terminal_cost_soft = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':10, 'trans_gain':10, 'norm':'L1'}
 	# terminal_cost_soft = {'hard':False, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal, 'rot_gain':1, 'trans_gain':10, 'norm':'L2'}
 	terminal_cost = {'hard':True, 'type':'Frame', 'expression':fk_vals, 'reference':T_goal}
 	final_velocity = {'hard':True, 'expression':q_dot, 'reference':0}
@@ -76,13 +76,13 @@ if __name__ == '__main__':
 		distance = dist_computation.dist_spheres(ball_obs, ball)
 		# tc.add_task_constraint({'path_constraints':[{'hard':True, 'inequality':True, 'expression':-distance, 'upper_limits':-0.05}]})
 		# tc.ocp.subject_to(distance >= 0.02, grid = 'control')
-		tc.add_task_constraint({'path_constraints':[{'inequality':True, 'hard':False, 'expression':-distance, 'upper_limits':-0.02, 'gain':100, 'norm':'L1'}]})
-	vel_regularization = {'hard': False, 'expression':q_dot, 'reference':0, 'gain':0.01, 'norm':'L2'}
-	acc_regularization = {'hard': False, 'expression':q_ddot, 'reference':0, 'gain':0.01, 'norm':'L2'}
+		# tc.add_task_constraint({'path_constraints':[{'inequality':True, 'hard':False, 'expression':-distance, 'upper_limits':-0.02, 'gain':100, 'norm':'L2'}]})
+	vel_regularization = {'hard': False, 'expression':q_dot, 'reference':0, 'gain':10.01, 'norm':'L2'}
+	acc_regularization = {'hard': False, 'expression':q_ddot, 'reference':0, 'gain':10.01, 'norm':'L2'}
 	# torque_regularization = {'hard': False, 'expression':tau, 'reference':0, 'gain':0.01}
 	# tc.add_task_constraint({'path_constraints':[torque_regularization]})
-	task_objective = {'path_constraints':[final_pos, vel_regularization, acc_regularization]}
-	# task_objective = {'path_constraints':[vel_regularization, acc_regularization]}
+	# task_objective = {'path_constraints':[final_pos, vel_regularization, acc_regularization]}
+	task_objective = {'path_constraints':[vel_regularization, acc_regularization]}
 	tc.add_task_constraint(task_objective)
 
 	# q0_val = [0]*7
@@ -94,12 +94,14 @@ if __name__ == '__main__':
 	tc.ocp.set_initial(q, q0_val)
 
 	# tc.set_ocp_solver('ipopt')
-	#tc.set_ocp_solver('ipopt', {'ipopt':{"max_iter": 1000, 'hessian_approximation':'limited-memory', 'limited_memory_max_history' : 5, 'tol':1e-3}})
-	#disc_settings = {'discretization method': 'multiple shooting', 'horizon size': horizon_size, 'order':1, 'integration':'rk'}
-	#tc.set_discretization_settings(disc_settings)
-	acados_interface = AcadosInterface(N=horizon_size,expand=True,qp_solver='PARTIAL_CONDENSING_HPIPM',nlp_solver_max_iter=200,hessian_approx='EXACT',regularize_method = 'CONVEXIFY',integrator_type='ERK',nlp_solver_type='SQP',qp_solver_cond_N=horizon_size)
+	# tc.set_ocp_solver('ipopt', {'ipopt':{"max_iter": 1000, 'hessian_approximation':'limited-memory', 'limited_memory_max_history' : 5, 'tol':1e-3}})
+	# disc_settings = {'discretization method': 'multiple shooting', 'horizon size': horizon_size, 'order':1, 'integration':'rk'}
+	# tc.set_discretization_settings(disc_settings)
+	acados_interface = AcadosInterface(N=horizon_size,expand=True,qp_solver='PARTIAL_CONDENSING_HPIPM',nlp_solver_max_iter=2000, hessian_approx='EXACT',regularize_method = 'CONVEXIFY',integrator_type='ERK',nlp_solver_type='SQP',qp_solver_cond_N=horizon_size)
 	tc.ocp.method(acados_interface)
+	tic = time.time()
 	sol = tc.solve_ocp()
+	toc= time.time() - tic
 
 	joint_indices = [0, 1, 2, 3, 4, 5, 6]
 
@@ -170,4 +172,4 @@ if __name__ == '__main__':
 	
 	obj.end_simulation()
 
-	time.sleep(2.0)
+	print("Total time taken by acados = " + str(toc))
