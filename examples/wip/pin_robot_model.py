@@ -4,7 +4,8 @@ import casadi as cs
 import numpy as np
 
 
-urdf_filename = "./models/robots/Kinova/Gen3/kortex_description/urdf/JACO3_URDF_V11.urdf"
+# urdf_filename = "./models/robots/Kinova/Gen3/kortex_description/urdf/JACO3_URDF_V11.urdf"
+urdf_filename = "./models/robots/ABB/yumi/yumi.urdf"
 model    = pin.buildModelFromUrdf(urdf_filename)
 # model = pin.buildSampleModelHumanoidRandom()
 print('model name: ' + model.name)
