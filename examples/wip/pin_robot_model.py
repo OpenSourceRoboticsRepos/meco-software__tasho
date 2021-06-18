@@ -4,9 +4,9 @@ import casadi as cs
 import numpy as np
 
 
-# urdf_filename = "./models/robots/Kinova/Gen3/kortex_description/urdf/JACO3_URDF_V11.urdf"
-# model    = pin.buildModelFromUrdf(urdf_filename)
-model = pin.buildSampleModelHumanoidRandom()
+urdf_filename = "./models/robots/Kinova/Gen3/kortex_description/urdf/JACO3_URDF_V11.urdf"
+model    = pin.buildModelFromUrdf(urdf_filename)
+# model = pin.buildSampleModelHumanoidRandom()
 print('model name: ' + model.name)
 
 data = model.createData()
@@ -43,6 +43,9 @@ assert max(np.array(cs.fabs(a_dm - a_ref))) <= 1e-12, "Error with aba computatio
 # Derivatives
 # cpin.computeABADerivatives(cmodel,cdata,cq,cv,ctau)
 
+pin.rnea(model,data,q,v,tau)
+
+print(data.Minv)
 # ddq_dq_sx = cdata.ddq_dq
 # ddq_dv_sx = cdata.ddq_dv
 # ddq_dtau_sx = cdata.Minv
