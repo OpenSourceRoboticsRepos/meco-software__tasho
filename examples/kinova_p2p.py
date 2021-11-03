@@ -14,15 +14,15 @@ if __name__ == '__main__':
 
 	print("Task specification and visualization of P2P OCP")
 
-	horizon_size = 10
-	t_mpc = 0.5
+	horizon_size = 100
+	t_mpc = 0.05
 	max_joint_acc = 30*3.14159/180
 
 	robot = rob.Robot('kinova')
 
 	robot.set_joint_acceleration_limits(lb = -max_joint_acc, ub = max_joint_acc)
 
-	tc = tp.task_context(horizon_size*t_mpc)
+	tc = tp.task_context(horizon_size * t_mpc, horizon_steps=horizon_size)
 
 	q, q_dot, q_ddot, q0, q_dot0 = input_resolution.acceleration_resolved(tc, robot, {})
 
@@ -58,3 +58,4 @@ if __name__ == '__main__':
 	print(tc.get_states)
 	print(tc.get_output_states())
 	print(tc.states['q'])
+	print(len(q_sol))
