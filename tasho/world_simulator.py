@@ -105,6 +105,13 @@ class world_simulator:
                 )
             elif robot_name == "panda":
                 print("not implemented")
+            elif robot_name == "ur10":
+                robotID = p.loadURDF(
+                    "/models/robots/UniversalRobots/ur10/ur10.urdf",
+                    position,
+                    orientation,
+                    useFixedBase=fixedBase,
+                )
             elif robot_name == "iiwa7":
                 robotID = p.loadURDF(
                     "kuka_iiwa/model.urdf",

@@ -51,6 +51,7 @@ def acceleration_resolved(tc, robot, options={}, stage = 0):
         "expression": q,
         "upper_limits": robot.joint_ub,
         "lower_limits": robot.joint_lb,
+        # "include_first": True
     }
     vel_limits = {
         "lub": True,
@@ -58,6 +59,7 @@ def acceleration_resolved(tc, robot, options={}, stage = 0):
         "expression": q_dot,
         "upper_limits": robot.joint_vel_ub,
         "lower_limits": robot.joint_vel_lb,
+        # "include_first": True
     }
     acc_limits = {
         "lub": True,
@@ -65,6 +67,7 @@ def acceleration_resolved(tc, robot, options={}, stage = 0):
         "expression": q_ddot,
         "upper_limits": robot.joint_acc_ub,
         "lower_limits": robot.joint_acc_lb,
+        "include_first": True
     }
     joint_constraints = {"path_constraints": [pos_limits, vel_limits, acc_limits]}
     tc.add_task_constraint(joint_constraints, stage = stage)
