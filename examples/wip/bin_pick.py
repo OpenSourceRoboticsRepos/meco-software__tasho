@@ -44,7 +44,7 @@ if __name__ == "__main__":
     tool_radius = 0.025
     avoid = True
 
-    obs_cyl = {'radius':0.095/2, 'z_max': 0.53, 'center':[0.8, -0.1], 'z_min':0.0}
+    obs_cyl = {'radius':0.095/2, 'z_max': 0.53, 'center':[0.6, -0.2], 'z_min':0.0}
     cyl_bottom = [obs_cyl['center'][0], obs_cyl['center'][1], obs_cyl['z_min']]
     cyl_top = [obs_cyl['center'][0], obs_cyl['center'][1], obs_cyl['z_max']]
     plane_top = {'z_max': 1.05}
@@ -52,10 +52,10 @@ if __name__ == "__main__":
     end_effector_height = 0.235
     approach_distance = 0.05
     box1 = {'b_height':0.40, 'b_max_x':0.8, 'b_max_y':-0.4, 'b_min_x':0.405, 'b_min_y':-0.8}
-    box2 = {'b_height':0.20, 'b_max_x':1.0, 'b_max_y':0.547, 'b_min_x':0.4, 'b_min_y':0.153}
+    box2 = {'b_height':0.25, 'b_max_x':1.0, 'b_max_y':0.545, 'b_min_x':0.4, 'b_min_y':0.15}
 
-    box_drop = box1
-    box_pick = box2
+    box_start = box1
+    box_dest = box2
 
     robot = rob.Robot("ur10")
 
@@ -91,9 +91,9 @@ if __name__ == "__main__":
     tc.add_task_constraint({"path_constraints": [avoid_cam_ee, avoid_cam_wrist, avoid_table_ee, avoid_table_wrist]})
 
     # final_vel = {"hard": True, "expression": q_dot1, "reference": 0}
-    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_pick['b_height']-2*obstacle_clearance}
-    final_pose_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[0,3], fk_vals1[0,3]), "upper_limits":box_pick["b_max_x"] - 2*obstacle_clearance, "lower_limits":box_pick["b_min_x"] + 2*obstacle_clearance}
-    final_pose_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[1,3], fk_vals1[1,3]), "upper_limits":box_pick["b_max_y"] - 2*obstacle_clearance, "lower_limits":box_pick["b_min_y"] + 2*obstacle_clearance}
+    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_dest['b_height']-2*obstacle_clearance}
+    final_pose_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[0,3], fk_vals1[0,3]), "upper_limits":box_dest["b_max_x"] - 2*obstacle_clearance, "lower_limits":box_dest["b_min_x"] + 2*obstacle_clearance}
+    final_pose_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[1,3], fk_vals1[1,3]), "upper_limits":box_dest["b_max_y"] - 2*obstacle_clearance, "lower_limits":box_dest["b_min_y"] + 2*obstacle_clearance}
     tc.add_task_constraint({"final_constraints":[final_pose_x, final_pose_y, final_pose_z]}, stage = 0)
 
     #Adding obstacle avoidance constraints
@@ -114,9 +114,9 @@ if __name__ == "__main__":
         tc.add_task_constraint({"path_constraints":[sh1_unit_norm, sh1_con_obs, sh1_con_rob]})
 
     # final_pose_path_z = {"hard": False, 'type':'Frame', "rot_gain":1, "trans_gain":0.1, "expression":fk_ee, "reference": T_goal}
-    # final_pose_path_x = {"hard":False, 'gain':0.1, "norm":'L1', "lub":True, "expression":fk_ee[0,3], "upper_limits":box_pick["b_max_x"], "lower_limits":box_pick["b_min_x"]}
-    # final_pose_path_y = {"hard":False, 'gain':0.1, "norm":'L1', "lub":True, "expression":fk_ee[1,3], "upper_limits":box_pick["b_max_y"], "lower_limits":box_pick["b_min_y"]}
-    height_above_bin = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_pick['b_height'] - obstacle_clearance}
+    # final_pose_path_x = {"hard":False, 'gain':0.1, "norm":'L1', "lub":True, "expression":fk_ee[0,3], "upper_limits":box_dest["b_max_x"], "lower_limits":box_dest["b_min_x"]}
+    # final_pose_path_y = {"hard":False, 'gain':0.1, "norm":'L1', "lub":True, "expression":fk_ee[1,3], "upper_limits":box_dest["b_max_y"], "lower_limits":box_dest["b_min_y"]}
+    height_above_bin = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_dest['b_height'] - obstacle_clearance}
     # tc.add_task_constraint({"path_constraints":[final_pose_path_z]})
 
     tc.add_regularization(q_dot1, 1)
@@ -137,7 +137,7 @@ if __name__ == "__main__":
     T_goal_val = np.array(
         [
             [0.0, 0.0, -1.0, 0.5],
-            [0.0, -1.0, 0.0, 0.45],
+            [0.0, -1.0, 0.0, 0.3],
             [-1.0, 0.0, 0.0, 0.03],
             [0.0, 0.0, 0.0, 1.0],
         ]
@@ -157,8 +157,8 @@ if __name__ == "__main__":
     final_pose_rot = {"hard":True, "inequality":True, "expression":-fk_ee2[0:3,0].T@T_goal_approach[0:3,0], "upper_limits":-0.99}
     tc.add_task_constraint({"final_constraints":[final_pose_trans, final_pose_rot]}, stage = 1)
 
-    path_pose2_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee2[0,3], fk_vals2[0,3]), "upper_limits":box_pick["b_max_x"] - tool_radius, "lower_limits":box_pick["b_min_x"] + tool_radius}
-    path_pose2_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee2[1,3], fk_vals2[1,3]), "upper_limits":box_pick["b_max_y"] - tool_radius, "lower_limits":box_pick["b_min_y"] + tool_radius}
+    path_pose2_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee2[0,3], fk_vals2[0,3]), "upper_limits":box_dest["b_max_x"] - tool_radius, "lower_limits":box_dest["b_min_x"] + tool_radius}
+    path_pose2_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee2[1,3], fk_vals2[1,3]), "upper_limits":box_dest["b_max_y"] - tool_radius, "lower_limits":box_dest["b_min_y"] + tool_radius}
     tc.add_task_constraint({"final_constraints":[path_pose2_x, path_pose2_y]}, stage = 1)
 
     tc.ocp.subject_to(tc.stages[0].at_tf(q1) == stage2.at_t0(q2))
@@ -189,8 +189,8 @@ if __name__ == "__main__":
     final_vel_con = {"hard":True, "expression":q_dot3, "reference":0.0}
     tc.add_task_constraint({"final_constraints":[final_pose_trans, final_pose_rot, final_vel_con]}, stage = 2)
 
-    path_pose3_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee3[0,3], fk_vals3[0,3]), "upper_limits":box_pick["b_max_x"] - tool_radius, "lower_limits":box_pick["b_min_x"] + tool_radius}
-    path_pose3_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee3[1,3], fk_vals3[1,3]), "upper_limits":box_pick["b_max_y"] - tool_radius, "lower_limits":box_pick["b_min_y"] + tool_radius}
+    path_pose3_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee3[0,3], fk_vals3[0,3]), "upper_limits":box_dest["b_max_x"] - tool_radius, "lower_limits":box_dest["b_min_x"] + tool_radius}
+    path_pose3_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee3[1,3], fk_vals3[1,3]), "upper_limits":box_dest["b_max_y"] - tool_radius, "lower_limits":box_dest["b_min_y"] + tool_radius}
     tc.add_task_constraint({"final_constraints":[path_pose3_x, path_pose3_y]}, stage = 2)
 
     tc.add_regularization(q_dot3, 1, stage = 2)
@@ -310,18 +310,18 @@ if __name__ == "__main__":
     fk_ee = fk_ee_fun(q1)
     fk_vals1 = robot_fk(q1)[6]
 
-    end_rev_q = tc2.create_parameter("end_rev_q", (6, 1), stage=0)
-    rev_const = {"hard":True, "expression": q1, "reference": end_rev_q}
-    tc2.set_value(end_rev_q, q1_sol[-1])
-    tc2.add_task_constraint({"final_constraints":[rev_const]}, stage=0)
+    # end_rev_q = tc2.create_parameter("end_rev_q", (6, 1), stage=0)
+    # rev_const = {"hard":True, "expression": q1, "reference": end_rev_q}
+    # tc2.set_value(end_rev_q, q1_sol[-1])
+    # tc2.add_task_constraint({"final_constraints":[rev_const]}, stage=0)
 
-    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_pick['b_height'] - obstacle_clearance*2}
-    final_pose_x = {"hard":True, "lub":True, "expression":fk_ee[0,3], "upper_limits":box_pick["b_max_x"] - 2*obstacle_clearance, "lower_limits":box_pick["b_min_x"] + 2*obstacle_clearance}
-    final_pose_y = {"hard":True, "lub":True, "expression":fk_ee[1,3], "upper_limits":box_pick["b_max_y"] - 2*obstacle_clearance, "lower_limits":box_pick["b_min_y"] + 2*obstacle_clearance}
+    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee[2,3], "upper_limits": -box_dest['b_height'] - obstacle_clearance*2}
+    final_pose_x = {"hard":True, "lub":True, "expression":fk_ee[0,3], "upper_limits":box_dest["b_max_x"] - 2*obstacle_clearance, "lower_limits":box_dest["b_min_x"] + 2*obstacle_clearance}
+    final_pose_y = {"hard":True, "lub":True, "expression":fk_ee[1,3], "upper_limits":box_dest["b_max_y"] - 2*obstacle_clearance, "lower_limits":box_dest["b_min_y"] + 2*obstacle_clearance}
     tc2.add_task_constraint({"final_constraints":[final_pose_x, final_pose_y, final_pose_z]}, stage = 0)
 
-    path_pose1_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[0,3], fk_vals1[0,3]), "upper_limits":box_pick["b_max_x"] - obstacle_clearance, "lower_limits":box_pick["b_min_x"] + tool_radius}
-    path_pose1_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[1,3], fk_vals1[1,3]), "upper_limits":box_pick["b_max_y"] - obstacle_clearance, "lower_limits":box_pick["b_min_y"] + tool_radius}
+    path_pose1_x = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[0,3], fk_vals1[0,3]), "upper_limits":box_dest["b_max_x"] - obstacle_clearance, "lower_limits":box_dest["b_min_x"] + tool_radius}
+    path_pose1_y = {"hard":True, "lub":True, "expression":cs.vertcat(fk_ee[1,3], fk_vals1[1,3]), "upper_limits":box_dest["b_max_y"] - obstacle_clearance, "lower_limits":box_dest["b_min_y"] + tool_radius}
     tc2.add_task_constraint({"final_constraints":[path_pose1_x, path_pose1_y]}, stage = 0)
 
     tc2.add_regularization(q_dot1, 1)
@@ -329,7 +329,7 @@ if __name__ == "__main__":
     tc2.set_value(q_init1, q3_sol[-1], stage = 0)
     tc2.set_value(q_dot_init1, [0]*6, stage = 0)
     tc2.set_discretization_settings({})
-    tc2.set_ocp_solver("ipopt", {"ipopt":{"linear_solver":"mumps", "max_iter":500}})
+    tc2.set_ocp_solver("ipopt", {"ipopt":{"linear_solver":"mumps", "max_iter":500}, "error_on_fail": True})
 
 
 
@@ -350,7 +350,7 @@ if __name__ == "__main__":
     obs_to_sep1 = sep_hyp1[0] + sep_hyp1[1:].T@cs.DM(cyl_bottom)
     obs_to_sep2 = sep_hyp1[0] + sep_hyp1[1:].T@cs.DM(cyl_top)
     ee_to_sep = sep_hyp1[0] + sep_hyp1[1:].T@fk_ee2[0:3,3]
-    flange_to_sep = sep_hyp1[0] + sep_hyp1[1:].T@robot_fk(q1)[4][0:3,3]
+    flange_to_sep = sep_hyp1[0] + sep_hyp1[1:].T@robot_fk(q2)[4][0:3,3] #fk_vals2[0:3,3]
 
 
     #separating hyperplane unit norm
@@ -360,9 +360,9 @@ if __name__ == "__main__":
         sh1_con_rob = {"hard":True, "inequality":True, "expression":-cs.vertcat(ee_to_sep, flange_to_sep), "upper_limits": - obstacle_clearance - prod_clearance, "include_first":True}
         tc2.add_task_constraint({"path_constraints":[sh1_unit_norm, sh1_con_obs, sh1_con_rob]}, stage = 1)
 
-    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee2[2,3], "upper_limits": -box_drop['b_height'] - obstacle_clearance - 0.01}
-    final_pose_x = {"hard":True, "lub":True, "expression":fk_ee2[0,3], "upper_limits":box_drop["b_max_x"] - obstacle_clearance, "lower_limits":box_drop["b_min_x"] + obstacle_clearance}
-    final_pose_y = {"hard":True, "lub":True, "expression":fk_ee2[1,3], "upper_limits":box_drop["b_max_y"] - obstacle_clearance, "lower_limits":box_drop["b_min_y"] + obstacle_clearance}
+    final_pose_z = {"hard": True, "inequality":True, "expression": -fk_ee2[2,3], "upper_limits": -box_start['b_height'] - obstacle_clearance - 0.01}
+    final_pose_x = {"hard":True, "lub":True, "expression":fk_ee2[0,3], "upper_limits":box_start["b_max_x"] - obstacle_clearance, "lower_limits":box_start["b_min_x"] + obstacle_clearance}
+    final_pose_y = {"hard":True, "lub":True, "expression":fk_ee2[1,3], "upper_limits":box_start["b_max_y"] - obstacle_clearance, "lower_limits":box_start["b_min_y"] + obstacle_clearance}
     final_vel_con = {"hard":True, "expression":q_dot2, "reference":0.0}
     tc2.add_task_constraint({"final_constraints":[final_pose_x, final_pose_y, final_pose_z, final_vel_con]}, stage = 1)
 
