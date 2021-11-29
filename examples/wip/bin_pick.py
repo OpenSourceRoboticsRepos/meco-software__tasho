@@ -30,7 +30,7 @@ if __name__ == "__main__":
     visualizationBullet = False
     horizon_size = [5, 5, 5]
     max_joint_acc = 100 * 3.14159 / 180
-    max_joint_vel = 30 * 3.14159 / 180
+    max_joint_vel = 50 * 3.14159 / 180
     time_optimal = True
     horizon_period = [2.0, 2.0, 1.0] #in seconds
     pi = 3.14159
@@ -42,17 +42,18 @@ if __name__ == "__main__":
     obstacle_clearance = 0.05
     prod_clearance = 0.08
     tool_radius = 0.025
-    avoid = True
+    avoid = False
 
     obs_cyl = {'radius':0.095/2, 'z_max': 0.53, 'center':[0.6, -0.2], 'z_min':0.0}
     cyl_bottom = [obs_cyl['center'][0], obs_cyl['center'][1], obs_cyl['z_min']]
     cyl_top = [obs_cyl['center'][0], obs_cyl['center'][1], obs_cyl['z_max']]
     plane_top = {'z_max': 1.05}
     plane_bottom = {'z_min': 0.0}
-    end_effector_height = 0.235
+    end_effector_height = 0.252
     approach_distance = 0.05
     box1 = {'b_height':0.40, 'b_max_x':0.8, 'b_max_y':-0.4, 'b_min_x':0.405, 'b_min_y':-0.8}
-    box2 = {'b_height':0.25, 'b_max_x':1.0, 'b_max_y':0.545, 'b_min_x':0.4, 'b_min_y':0.15}
+    box2 = {'b_height':0.25, 'b_max_x':1.0, 'b_max_y':0.565, 'b_min_x':0.4, 'b_min_y':0.175}
+    # box2 = {'b_height':0.25, 'b_max_x':1.0, 'b_max_y':0.545, 'b_min_x':0.4, 'b_min_y':0.15}
 
     box_start = box1
     box_dest = box2
@@ -170,7 +171,7 @@ if __name__ == "__main__":
     if not time_optimal:
         stage3 = tc.create_stage(time = horizon_period[2], horizon_steps = horizon_size[2])
     else:
-        stage3 = tc.create_stage(horizon_steps = 6)
+        stage3 = tc.create_stage(horizon_steps = horizon_size[2])
 
     q3, q_dot3, q_ddot3 = input_resolution.acceleration_resolved(tc, robot, {'init_parameter':False}, stage = 2)
     fk_ee3 = fk_ee_fun(q3)
@@ -183,7 +184,7 @@ if __name__ == "__main__":
     # Pose constraints
     final_pose_trans = {"hard": True, "expression": fk_ee3[0:3,3], "reference": T_goal2[0:3,3]}
     #strictly enforce the direction of the axis. LICQ fails at the solution. So adding as inequality constraint for robustness
-    final_pose_rot = {"hard":True, "inequality":True, "expression":-fk_ee3[0:3,0].T@T_goal2[0:3,0], "upper_limits":-0.99}
+    final_pose_rot = {"hard":True, "inequality":True, "expression":-fk_ee3[0:3,0].T@T_goal2[0:3,0], "upper_limits":-0.995}
 
     #terminal zero velocity constraint
     final_vel_con = {"hard":True, "expression":q_dot3, "reference":0.0}

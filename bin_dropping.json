@@ -1,0 +1,216 @@
+{
+    "q0": {
+        "start": 0,
+        "size": 6,
+        "end": 36
+    },
+    "q_dot0": {
+        "start": 36,
+        "size": 6,
+        "end": 72
+    },
+    "q1": {
+        "start": 72,
+        "size": 6,
+        "end": 138
+    },
+    "q_dot1": {
+        "start": 138,
+        "size": 6,
+        "end": 204
+    },
+    "q_ddot0": {
+        "start": 204,
+        "size": 6,
+        "jump": 6,
+        "end": 234
+    },
+    "q_ddot1": {
+        "start": 234,
+        "size": 6,
+        "jump": 6,
+        "end": 294
+    },
+    "sep_hyp": {
+        "start": 294,
+        "size": 4,
+        "jump": 4,
+        "end": 334
+    },
+    "max_jacc_1": {
+        "start": 334,
+        "size": 6,
+        "jump": 6,
+        "end": 340
+    },
+    "max_jvel_1": {
+        "start": 340,
+        "size": 6,
+        "jump": 6,
+        "end": 346
+    },
+    "q00": {
+        "start": 346,
+        "size": 6,
+        "jump": 6,
+        "end": 352
+    },
+    "q_dot00": {
+        "start": 352,
+        "size": 6,
+        "jump": 6,
+        "end": 358
+    },
+    "max_jacc_2": {
+        "start": 358,
+        "size": 6,
+        "jump": 6,
+        "end": 364
+    },
+    "max_jvel_2": {
+        "start": 364,
+        "size": 6,
+        "jump": 6,
+        "end": 370
+    },
+    "obs_cyl_zmax_2": {
+        "start": 370,
+        "size": 1,
+        "jump": 1,
+        "end": 371
+    },
+    "obs_cyl_zmin_2": {
+        "start": 371,
+        "size": 1,
+        "jump": 1,
+        "end": 372
+    },
+    "obs_cyl_center_2": {
+        "start": 372,
+        "size": 2,
+        "jump": 2,
+        "end": 374
+    },
+    "obs_cyl_radius_2": {
+        "start": 374,
+        "size": 1,
+        "jump": 1,
+        "end": 375
+    },
+    "lam_g": {
+        "start": 375,
+        "size": 634,
+        "end": 1009
+    },
+    "time_grid_stage_0": {
+        "start": 1009,
+        "end": 1015,
+        "size": 6
+    },
+    "time_grid_stage_1": {
+        "start": 1015,
+        "end": 1026,
+        "size": 11
+    },
+    "monitor_names": [
+        "termination_criteria"
+    ],
+    "monitor_locations": {
+        "termination_criteria": 1026
+    },
+    "num_inp_ports": 10,
+    "num_out_ports": 3,
+    "num_props": 0,
+    "num_states": 4,
+    "num_controls": 3,
+    "num_parameters": 10,
+    "states": [
+        "q0",
+        "q_dot0",
+        "q1",
+        "q_dot1"
+    ],
+    "controls": [
+        "q_ddot0",
+        "q_ddot1",
+        "sep_hyp"
+    ],
+    "inp_ports": [
+        {
+            "name": "port_inp_max_jacc_1",
+            "var": "max_jacc_1",
+            "desc": "[default] Read values for parameter max_jacc_1"
+        },
+        {
+            "name": "port_inp_max_jvel_1",
+            "var": "max_jvel_1",
+            "desc": "[default] Read values for parameter max_jvel_1"
+        },
+        {
+            "name": "port_inp_q00",
+            "var": "q00",
+            "desc": "[default] Read values for parameter q00",
+            "warm_start": 1,
+            "wvar": "q0"
+        },
+        {
+            "name": "port_inp_q_dot00",
+            "var": "q_dot00",
+            "desc": "[default] Read values for parameter q_dot00",
+            "warm_start": 1,
+            "wvar": "q_dot0"
+        },
+        {
+            "name": "port_inp_max_jacc_2",
+            "var": "max_jacc_2",
+            "desc": "[default] Read values for parameter max_jacc_2"
+        },
+        {
+            "name": "port_inp_max_jvel_2",
+            "var": "max_jvel_2",
+            "desc": "[default] Read values for parameter max_jvel_2"
+        },
+        {
+            "name": "port_inp_obs_cyl_zmax_2",
+            "var": "obs_cyl_zmax_2",
+            "desc": "[default] Read values for parameter obs_cyl_zmax_2"
+        },
+        {
+            "name": "port_inp_obs_cyl_zmin_2",
+            "var": "obs_cyl_zmin_2",
+            "desc": "[default] Read values for parameter obs_cyl_zmin_2"
+        },
+        {
+            "name": "port_inp_obs_cyl_center_2",
+            "var": "obs_cyl_center_2",
+            "desc": "[default] Read values for parameter obs_cyl_center_2"
+        },
+        {
+            "name": "port_inp_obs_cyl_radius_2",
+            "var": "obs_cyl_radius_2",
+            "desc": "[default] Read values for parameter obs_cyl_radius_2"
+        }
+    ],
+    "out_ports": [
+        {
+            "name": "port_out_q_ddot0",
+            "var": "q_ddot0",
+            "desc": "[default] write values for control q_ddot0"
+        },
+        {
+            "name": "port_out_q_ddot1",
+            "var": "q_ddot1",
+            "desc": "[default] write values for control q_ddot1"
+        },
+        {
+            "name": "port_out_sep_hyp",
+            "var": "sep_hyp",
+            "desc": "[default] write values for control sep_hyp"
+        }
+    ],
+    "props": [],
+    "horizon": 5,
+    "mpc_ts": null,
+    "ocp_fun_name": "tc_ocp",
+    "ocp_file": "./bin_dropping_tc_ocp.casadi"
+}
