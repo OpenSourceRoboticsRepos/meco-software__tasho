@@ -554,8 +554,8 @@ class TestTask(unittest.TestCase):
         horizon_size = 10
         max_joint_acc = 500 * 3.14159 / 180
         max_joint_vel = 40 * 3.14159 / 180
-        time_optimal = True
-        horizon_period = 2 #in seconds
+        time_optimal = False
+        horizon_period = 5 #in seconds
         pi = 3.14159
         q0_start = [0.0, -pi/3, pi/3, -pi/2, -pi/2, 0.0]
         q0_start = cs.DM([-0.55953752222222, -0.92502372222222, 1.1693696111111, -1.6929679444444, -1.570795, 0])
@@ -629,73 +629,8 @@ class TestTask(unittest.TestCase):
         tc.set_discretization_settings({})
         tc.set_ocp_solver("ipopt")
 
-        #creating the second stage: reaching the desired approach motion start point
-        if not time_optimal:
-            stage2 = tc.create_stage(time = 2, horizon_steps = 5)
-        else:
-            stage2 = tc.create_stage(horizon_steps = 5)
-
-        q2, q_dot2, q_ddot2 = input_resolution.acceleration_resolved(tc, robot, {'init_parameter':False}, stage = 1)
-
-        fk_ee2 = fk_ee_fun(q2)
-        T_goal_approach = cs.DM(copy.deepcopy(T_goal))
-        T_goal_approach[0:3,3] += cs.DM(T_goal_approach[0:3, 0:3])@cs.DM([-approach_distance, 0, 0])
-        final_pose_trans = {"hard": True, "expression": fk_ee2[0:3,3], "reference": T_goal_approach[0:3,3]}
-        #strictly enforce the direction of the axis. LICQ fails at the solution. So adding as inequality constraint for robustness
-        final_pose_rot = {"hard":True, "inequality":True, "expression":-fk_ee2[0:3,0].T@T_goal_approach[0:3,0], "upper_limits":-0.99}
-        tc.add_task_constraint({"final_constraints":[final_pose_trans, final_pose_rot]}, stage = 1)
-
-        tc.ocp.subject_to(tc.stages[0].at_tf(q1) == stage2.at_t0(q2))
-        tc.ocp.subject_to(tc.stages[0].at_tf(q_dot1) == stage2.at_t0(q_dot2))
-        tc.add_regularization(q_dot2, 1e-3, stage = 1)
-        tc.minimize_time(10, 1)
-
-        # creating the third stage: reaching the desired position
-        if not time_optimal:
-            stage3 = tc.create_stage(time = 0.5, horizon_steps = 5)
-        else:
-            stage3 = tc.create_stage(horizon_steps = 5)
-
-        q3, q_dot3, q_ddot3 = input_resolution.acceleration_resolved(tc, robot, {'init_parameter':False}, stage = 2)
-        fk_ee3 = fk_ee_fun(q3)
-
-        # Pose constraints
-        final_pose_trans = {"hard": True, "expression": fk_ee3[0:3,3], "reference": T_goal[0:3,3]}
-        #strictly enforce the direction of the axis. LICQ fails at the solution. So adding as inequality constraint for robustness
-        final_pose_rot = {"hard":True, "inequality":True, "expression":-fk_ee3[0:3,0].T@T_goal_approach[0:3,0], "upper_limits":-0.99}
-
-        #terminal zero velocity constraint
-        final_vel_con = {"hard":True, "expression":q_dot2, "reference":0.0}
-        tc.add_task_constraint({"final_constraints":[final_pose_trans, final_pose_rot]}, stage = 2)
-
-        tc.add_regularization(q_dot3, 1e-3, stage = 2)
-        tc.ocp.subject_to(stage2.at_tf(q2) == stage3.at_t0(q3))
-        tc.ocp.subject_to(stage2.at_tf(q_dot2) == stage3.at_t0(q_dot3))
-        tc.minimize_time(10, 2)
-
-        try:
-            tc.set_initial(q1, q0_start)
-            tc.set_initial(q2, q0_start, stage=1)
-            tc.set_initial(q3, q0_start, stage=2)
-            sol = tc.solve_ocp()
-        except:
-            print("Caught exception, trying thrice with random initializations")
-            counter = 0
-            while counter < 3:
-                q0_randstart = np.random.rand(6,1) - 0.5
-                tc.set_initial(q1, q0_randstart)
-                tc.set_initial(q2, q0_randstart, stage=1)
-                tc.set_initial(q3, q0_randstart, stage=2)
-                try:
-                    sol = tc.solve_ocp()
-                    break;
-                except:
-                    counter += 1
-
-
-        t_grid1, q1_sol = tc.sol_sample(q1, stage = 0)
-        t_grid2, q2_sol = tc.sol_sample(q2, stage = 1)
-        t_grid3, q3_sol = tc.sol_sample(q3, stage = 2)
+        tc.set_initial(q1, q0_start)
+        sol = tc.solve_ocp()
 
         tc.add_monitor(
             {

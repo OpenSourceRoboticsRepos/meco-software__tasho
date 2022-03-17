@@ -57,6 +57,7 @@ class task_context:
         self.monitors = {}
         self.disc_settings = {}
         self.monitors_configured = False
+        self.free_time = False
         # self.opti = ocp.opti # Removed from Rockit
         self.t_ocp = None
 
@@ -102,6 +103,7 @@ class task_context:
         if time == None:
             stage = self.ocp.stage(T = FreeTime(time_init_guess))
             self.ocp_rate = None
+            self.free_time = True
         else:
             stage = self.ocp.stage(T = time)
             self.ocp_rate = time / horizon_steps
@@ -944,6 +946,9 @@ class task_context:
 
         # generate the MPC component if required
         if "mpc" in cg_opts and cg_opts["mpc"]:
+            
+            assert (len(self.stages) == 1), "MPC component generation is supported for only one stage."
+            assert (self.free_time == False), "Running MPC for a free-time problem is not recommended."
             mpc_fun, _ = self.generate_controller(
                 "_mpc",
                 location,
