@@ -6,14 +6,12 @@ import logging
 import casadi as cs
 import networkx as nx
 import pydot
+import tasho.custom_variables as custom_variables
 
 class Task:
     """
     Task, the base class to build abstract tasks from. 
     """
-
-    _name = 'AbstractClass'
-    _symb = cs.MX.sym
 
     def __init__(self, name, mid):
         
@@ -21,9 +19,19 @@ class Task:
         self._mid = mid
         self._uid = mid + '_' + name
 
-        self._variables = {}
-        self._state_dynamics = {} #for state variables, stores an expression for either continuous-time or a discrete-time dynamics
         self._expressions = {}
+        self._parents = {}
+        self._children = {}
+
+        self._states = {} #for state variables, stores an expression for either continuous-time or a discrete-time dynamics
+        self._controls = {}
+        self._magic_numbers = {}
+        self._parameters = {}
+        self._variables = {}
+
+        self.super_task = None
+        self.sub_tasks = {}
+
         self._constraint_expressions = {}
         self._constraints = {}
         self._sub_tasks = {}
@@ -58,18 +66,73 @@ class Task:
 
         self.graph.remove_node(entity)
 
-    def create_variable(self, name, mid, type, shape, value = None):
+    def _add_new_variable_to_task(self, var):
 
-        var = Variable(name, mid, type, shape, value)
-        assert var.uid not in self._variables, name + " already used for a variable with the same meta-id."
-        self._variables[var.uid] = var
+        var._task = self
+        self._expressions[var.uid] = var
+        self._parents[var.uid] = []
+        self._children[var.uid] = []
+    
+    def state(self, name, mid = "Ndarray", *args, **kwargs):
 
-        assert var.uid not in self._expressions, name + " already used for an expression"
-        # self._expressions[var.uid] = var
+        # create a symbolic Tasho variable
+        Var = getattr(custom_variables, mid)
+        var = Var.symbolic(name, *args, **kwargs)
 
-        self._add_to_graph(var)
+        self._add_new_variable_to_task(var)
+        self._states[var.uid] = {}
 
         return var
+    
+    def control(self, name, mid = "Ndarray", *args, **kwargs):
+
+        Var = getattr(custom_variables, mid)
+        var = Var.symbolic(name, *args, **kwargs)
+
+        self._add_new_variable_to_task(var)
+        self._controls[var.uid] = {}
+
+        return var
+
+    def parameter(self, name, mid = 'Ndarray', *args, **kwargs):
+
+        Var = getattr(custom_variables, mid)
+        var = Var.symbolic(name, *args, **kwargs)
+
+        self._add_new_variable_to_task(var)
+        self._parameters[var.uid] = {}
+
+    def variable(self, name, mid = "Ndarray", *args, **kwargs):
+
+        Var = getattr(custom_variables, mid)
+        var = Var.symbolic(name, *args, **kwargs)
+
+        self._add_new_variable_to_task(var)
+        self._variables[var.uid] = {}
+
+    def magic_number(self, name, mid = "Ndarray", *args, **kwargs):
+
+        Var = getattr(custom_variables, mid)
+        var = Var.magic_number(name, kwargs['value'])
+        
+        self._add_new_variable_to_task(var)
+        self._magic_numbers[var.uid] = {}
+
+        return var
+
+        
+    # def create_variable(self, name, mid, type, shape, value = None):
+
+    #     var = Variable(name, mid, type, shape, value)
+    #     assert var.uid not in self._variables, name + " already used for a variable with the same meta-id."
+    #     self._variables[var.uid] = var
+
+    #     assert var.uid not in self._expressions, name + " already used for an expression"
+    #     # self._expressions[var.uid] = var
+
+    #     self._add_to_graph(var)
+
+    #     return var
 
     def add_variable(self, var : Variable):
 
@@ -193,27 +256,29 @@ class Task:
         :type var: tasho.Variable or tasho.Expression
         """
 
-        assert var.type == 'state', "Attempting to set derivative to a non-state variable"
-        assert isinstance(var, Variable)
-        assert var.uid in self._variables, "Attempting to assign derivative to a state that does not exist in the task."
-        assert isinstance(dyn, Variable), "The derivative is not an expression"
-        assert dyn.uid in self._expressions or dyn.uid in self._variables, "The derivative expression does not exist in the task."
+        assert var.uid in self._states, "Attempting to set derivative to a non-state variable"
+        assert dyn.uid in self._expressions, "The derivative expression does not exist in the task."
 
-        self._state_dynamics[var.uid] = ['der', dyn.uid]
+        assert 'next' not in self._states[var.uid], "discrete-time dynamics already assigned to the state"
+        self._states[var.uid]['der'] = dyn.uid
 
 
     def set_next(self, var, dyn):
 
-        raise Exception("Not implemented")
+        assert var.uid in self._states, "Attempting to set derivative to a non-state variable"
+        assert dyn.uid in self._expressions, "The derivative expression does not exist in the task."
 
+        assert 'der' not in self._states[var.uid], "continuous-time dynamics already assigned to the state"
+        self._states[var.uid]['next'] = dyn.uid
 
-    def create_expression(self, name, mid, expression, *parents):
+    
+    # def create_expression(self, name, mid, expression, *parents):
         
-        expr = Expression(name, mid, expression, *parents)
-        assert expr.uid not in self._expressions, name + " already used for an expression with the same meta-id."
-        self._expressions[expr.uid] = expr
-        self._add_to_graph(expr)
-        return expr
+    #     expr = Expression(name, mid, expression, *parents)
+    #     assert expr.uid not in self._expressions, name + " already used for an expression with the same meta-id."
+    #     self._expressions[expr.uid] = expr
+    #     self._add_to_graph(expr)
+    #     return expr
 
     def add_expression(self, expr : Expression):
 
@@ -493,3 +558,29 @@ def compose(name, mid, *args):
         task.include_subtask(arg)
 
     return task 
+
+def least_common_ancestor(t1, t2):
+
+    if t1.uid == t2.uid:
+
+        return t1
+
+    else:
+
+        #check if t2 is an ancestor of t1
+        t1_ancestors = {t1.uid}
+        super_task = t1.super_task
+        while super_task:
+            if super_task.uid == t2.uid:
+                return t2
+            t1_ancestors = t1_ancestors | super_task.uid
+            super_task = super_task.super_task
+
+        # check t2's ancestors
+        super_task = t2.super_task
+        while super_task:
+            if super_task.uid in t1_ancestors:
+                return super_task
+            super_task = super_task.super_task
+
+    raise Exception("Should not reach here")

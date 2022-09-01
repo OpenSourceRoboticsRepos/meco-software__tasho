@@ -1,14 +1,12 @@
-from tasho.Expression import Expression
 from tasho.Variable import Variable
 
-import casadi as cs
 
-class ConstraintExpression:
+class ConstraintExpression(Variable):
     """
-    A class defining the constraint expression object. This object forms the backbone of all the constraints added in the OCP.
+    A class defining the constraint expressions for Ndarray objects.
     """
 
-    def __init__(self, name, mid, expression, constraint_hardness, **kwargs):
+    def __init__(self, name, *args, **kwargs):
 
         """
         A constructor for a constraint. Either reference, ub, lb or both lb and ub must be passed as an argument. If both reference and
@@ -45,68 +43,88 @@ class ConstraintExpression:
         :param weight: (optional, keyword argument) Must be passed for soft constraints. It is the weight on the constraint violation penalty.
         :type weight: Double
         """
-        assert isinstance(name, str)
-        assert isinstance(expression, Expression) or isinstance(expression, Variable), "Unknown type passed as an Expression"
-        assert constraint_hardness == 'hard' or constraint_hardness =='soft', "constraint_hardness must be either 'hard' or 'soft'"
 
-        self._expr = expression.uid
-        self._expression = expression
-        con_dict = {}
-        if 'reference' in kwargs:
-            con_dict['equality'] = True
-            con_dict['reference'] = kwargs['reference']
-        elif 'lb' in kwargs and 'ub' in kwargs:
-            con_dict['lub'] = True
-            con_dict['upper_limits'] = kwargs['ub']
-            con_dict['lower_limits'] = kwargs['lb']
-        elif 'ub' in kwargs:
-            con_dict['inequality'] = True
-            con_dict['upper_limits'] = kwargs['ub']
-        elif 'lb' in kwargs:
-            # raise Exception("Lower limits not implemented, please reformulate as upper limits.")
-            con_dict['inequality'] = True
-            con_dict['lower_limits'] = kwargs['lb']
-        else:
-            raise Exception("Neither reference, lb or ub passed as constraint for the expression")
+        super().__init__(name)
 
-        
-        if constraint_hardness == 'hard':
-            con_dict['hard'] = True
-        else:
-            con_dict['hard'] = False
+        self._norm = 'L2'
+        self._hard = True
 
-            assert 'weight' in kwargs, 'weight on the constraint violation penalty must be specified.'
-            con_dict['gain'] = kwargs['weight']
+    def __call__(self, *args, **kwargs):
 
-            if 'penalty' not in kwargs:
-                con_dict['penalty'] = 'quad'
+        if 'soft' in args:
+            self._hard = False
+            assert 'hard' not in args, "constraint can't be both hard and soft"
+            assert 'weight' in kwargs, "specify the weight of the soft con"
+
+            # create a slack variable in the task
+            raise Exception("Not implemented")
+
+
+        if 'weight' in kwargs:
+            self._task._parents[self.uid][4] = kwargs['weight'].uid
+        if 'gain' in kwargs:
+            self._task._parents[self.uid][5] = kwargs['gain'].uid
+        if 'expr' in kwargs:
+            self._task._parents[self.uid][0] = kwargs['expr'].uid
+        if 'lb' in kwargs:
+            self._task._parents[self.uid][1] = kwargs['lb'].uid
+        if 'ub' in kwargs:
+            self._task._parents[self.uid][2] = kwargs['ub'].uid
+        if 'eq' in kwargs:
+            self._task._parents[self.uid][4] = kwargs['eq'].uid
+        if 'norm' in kwargs:
+            assert kwargs['norm'] == 'L1' or kwargs['norm'] == 'L2'
+            self._norm = kwargs['norm']
+        if 'name' in kwargs:
+            self._name = kwargs['name']
+
+    def eval(self, *args):
+
+        arg_types = ['expr', 'lb', 'ub', 'eq', 'weight', 'gain', 'slack']
+
+        for i in range(len(arg_types)):
+            if args[i]:
+                self.value[arg_types[i]] = args[i]
+
+        if self._hard:
+            if 'eq' in self.value:
+                self.value['cons'] = {self.value['expr'] == self.value['eq']}
+            elif 'lb' in self.value and 'ub' in self.value:
+                self.value['cons'] = {self.value['lb'] <= (
+                    self.value['expr'] <= self.value['ub'])}
+            elif 'lb' in self.value:
+                self.value['cons'] = {self.value['lb'] <=  self.value['expr']}
+            elif 'ub' in self.value:
+                self.value['cons'] = {self.value['expr'] <= self.value['ub']}
             else:
-                con_dict['penalty'] = kwargs['penalty']
-                penalty = con_dict['penalty']
-                assert penalty == 'quad' or penalty == 'L1' or penalty == 'L2', "Penalty must be 'quad', 'L1' or 'L2'"
-                con_dict['norm'] = con_dict['penalty']
+                raise Exception("Should not reach here")
 
-        self._constraint_dict = con_dict
+        else:
+            
+            if self._norm == 'L-inf':
+                self.value['slack'] = self.value['slack'][0]
 
-        self._name = name
-        self._mid = mid
-        self._uid = mid + '_' + name
+            if 'eq' in self.value:
+                self.value['cons'] = {self.value['eq'] - self.value['slack'] 
+                    <= (self.value['expr'] <= self.value['eq'] + self.value['slack'])}
+            elif 'lb' in self.value and 'ub' in self.value:
+                self.value['cons'] = {self.value['lb'] - self.value['slack'] 
+                    <= (self.value['expr']  <= self.value['ub'] + self.value['slack']),
+                    self.value['slack'] >= 0}
+            elif 'lb' in self.value:
+                self.value['cons'] = {self.value['slack'] >= 0,
+                    self.value['lb'] <= self.value['expr'] + self.value['slack']}
+            elif 'ub' in self.value:
+                self.value['cons'] = {self.value['slack'] >= 0,
+                    self.value['expr'] <= self.value['ub'] + self.value['slack']}
+            else:
+                raise Exception("should not reach here")
 
-    def change_weight(self, new_weight):
-        self._constraint_dict['gain'] = new_weight
-    
-    @property
-    def mid(self):
-        return self._mid
-
-    @property
-    def uid(self):
-        return self._uid
-
-    @property
-    def expr(self):
-        return self._expr
-
-    @property
-    def constraint_dict(self):
-        return self._constraint_dict
+            # adding the objectives
+            if self._norm == 'L2':
+                self.value['obj'] = (self.value['slack'].T@self.value['slack'])*self.value['weight']
+            elif self._norm == 'L1' or self._norm == 'L-inf':
+                self.value['obj'] = self.value['weight']*(
+                    type(self.value['slack']).ones(self.value['slack'].shape).T@self.value['slack'])
+            else:
+                raise Exception("should not reach here")

@@ -1,5 +1,11 @@
+from abc import abstractclassmethod, abstractmethod
 import casadi as cs
-import tasho #import Expression
+import uuid
+import tasho.TaskModel as TM
+from functools import reduce
+
+def raise_undefined_expression():
+    raise Exception("Undefined expression.")
 
 class Variable:
 
@@ -7,7 +13,7 @@ class Variable:
     A class for Variable data-type.
     """
 
-    def __init__(self, name, mid, type, shape, value = None):
+    def __init__(self, name, *args, **kwargs):
         """
         Constructs the variable object.
 
@@ -27,62 +33,157 @@ class Variable:
         :type value: Casadi DM or numpy matrix
         """
         
-        assert isinstance(name, str), "Wrong type " + str(type(name)) + " passed as an argument for variable name." 
+        assert isinstance(name, str), "Pass a string for the variable name." 
         self._name = name
-        self._mid = mid
-        self._uid = mid + '_' + name
+        self._uid = uuid.uuid4()
         self._parents = []
-        self._parent_uid = []
+        self._task = None
+        self.eval = raise_undefined_expression
+        self.value = raise_undefined_expression
 
-        assert isinstance(type, str), "Must pass String. \n Instead you passed " + str(type(type))
-        assert type in ['state', 'variable', 'control', 'parameter', 'magic_number'], "Unrecognized variable type requested."
-        self._type = type
-        self._shape = shape
+    @abstractclassmethod
+    def symbolic(cls, name, *args, **kwargs):
 
-        #If the type is a magic number, store the value as a number
-        if type == 'magic_number':
-            assert value is not None, "No value assigned to the magic number"
-            self._x = cs.DM(value)
-        else:
-            self._x = cs.MX.sym(self._uid, *shape)
+        pass
+
+    @abstractclassmethod
+    def magic_number(cls, name, value, *args, **kwargs):
+
+        pass
+
+    @classmethod
+    def anon_var(cls):
+
+        return cls("anon")
+
+    def record_operation(self, *args):
+        
+        """
+        Record the operation in the task's expression graph
+        """
+        tasks = [e._task for e in args]
+        self._task = reduce(TM.least_common_ancestor, tasks)
+
+        task = self._task
+        task._expressions[self.uid] = self
+        
+        task._parents[self.uid] = [e.uid for e in args] #common_parents
+        task._children[self.uid] = {}
+
+        # self.record_as_child_of_parents(*args)
+
+
+    def __add__(self, e2):
+        
+        # check types during creation of objects.
+        assert type(self) == type(e2), f"trying to add type {type(self)} and type {type(e2)}"
+
+        e3 = type(self).anon_var() # adding same types leads to same type.
+        e3.record_operation(self, e2)    
+        e3.eval = e3._add
+
+        return e3
+
+    def __sub__(self, e2):
+
+        # check types during creation of objects.
+        assert type(self) == type(e2), f"trying to subtract type {type(self)} and type {type(e2)}"
+
+        e3 = type(self).anon_var() # subtracting same types leads to same type.
+        e3.record_operation(self, e2)    
+        e3.eval = e3._subtract
+
+        return e3
+
+    def __mul__(self, e2):
+
+        raise Exception("Unimplemented")
+
+    def __truediv__(self, e2):
+
+        raise Exception("Unimplemented")
     
-    @property
-    def x(self):
-        return self._x
+    def __le__(self, e2):
 
-    
+        assert type(self) == type(e2), "<= on lhs and rhs of different types"
+        raise Exception("Unimplemented")
+
+    def __ge__(self, e2):
+
+        assert type(self) == type(e2), ">= on lhs and rhs of different types"
+        raise Exception("Unimplemented")
+
+    def __eq__(self, e2):
+
+        assert type(self) == type(e2), "== on lhs and rhs of different types"
+        raise Exception("Unimplemented")
+
+    def __neg__(self):
+
+        e = type(self).anon_var()
+        e.record_operation(self)
+        e.eval = e._neg
+
+        return e
+
+    def __pos__(self):
+
+        raise Exception("Implement in child class")
+
+
+    def _add(self, e1, e2):
+
+        raise Exception("Implement in child class")
+
+    def _subtract(self, e1, e2):
+
+        raise Exception("Implement in child class")
+
+    def _pos(self, e1):
+
+        raise Exception("Implement in child class")
+
+    def _neg(self, e1):
+
+        raise Exception("Implement in child class")
+
+    def record_as_child_of_parents(self, *args):
+
+        """
+        record that this object is the child of all its parents that are
+        sent as the arguments
+        """
+        
+        task = self._task
+        for e in args:
+            if e.uid in task._children:
+                task._children[e.uid] = task._children[e.uid] | self.uid
+            else:
+                task._children[e.uid] = {self.uid}
+
 
     @property
-    def mid(self):
-        return self._mid
-
-    @property
-    def name(self):
+    def get_name(self):
         return self._name
+
+    def name(self, name):
+        self._name = name
+        return self
 
     @property 
     def uid(self):
         return self._uid
 
-    @property
-    def shape(self):
-        return self._x.shape
-
-    @property 
-    def type(self):
-        return self._type
-
-    @type.setter
-    def type(self, a):
-        self._type = a
+    # @property
+    # def shape(self):
+    #     return self._x.shape
 
     @property
     def parents(self):
         return self._parents
 
-    @property 
-    def parent_uid(self):
-        return self._parent_uid
+
+
 
 
     

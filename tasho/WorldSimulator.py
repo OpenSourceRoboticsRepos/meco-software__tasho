@@ -126,6 +126,13 @@ class WorldSimulator:
                     orientation,
                     useFixedBase=fixedBase,
                 )
+            elif robot_name == "go1":
+                robotID = p.loadURDF(package_path + 
+                    "/robots/Go1/go1_description/urdf/go1.urdf",
+                    position,
+                    orientation,
+                    useFixedBase=False,
+                )
             elif robot_name == "mmo_500_ppr":
                 robotID = p.loadURDF(
                     "/models/robots/MMO_500/mmo500_description/mmo_500_ppr.urdf",

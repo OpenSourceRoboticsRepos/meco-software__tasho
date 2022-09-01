@@ -1,0 +1,114 @@
+# declare custom variable types
+
+import tasho.Variable as Variable
+from tasho.ConstraintExpression import ConstraintExpression as CE
+import tasho.TaskModel as TM
+from functools import reduce
+
+class Ndarray(Variable.Variable):
+
+    def __init__(self, name):
+
+        super().__init__(name)
+
+    @classmethod
+    def symbolic(cls, name, *args, **kwargs):
+        
+        symvar = cls(name)
+        symvar.eval = lambda : symvar.value
+        if 'shape' in kwargs:
+            symvar.shape = kwargs['shape']
+        else:
+            symvar.shape = (1,1)
+
+        return symvar
+
+    @classmethod
+    def magic_number(cls, name, value, *args, **kwargs):
+
+        mag_num = cls(name, *args, **kwargs)
+        mag_num.value = value
+        mag_num.eval = lambda : mag_num.value
+
+        return mag_num
+
+    # @classmethod
+    # def cast(cls, name, e, *args, **kwargs):
+        
+    #     raise Exception("Not implemented")
+
+
+    def __matmul__(self, e2):
+
+        assert isinstance(self, Ndarray) and isinstance(e2, Ndarray)
+
+        e3 = Ndarray.anon_var()
+        e3.record_operation(self, e2)
+        e3.eval = e3._matmul
+
+    def __pos__(self):
+
+        return self
+
+    def _add(self, e1, e2):
+
+        # implementing the addition of ND arrays
+
+        self.value = e1 + e2 # using the __add__ function of cs.DM/MX/XS/numpy
+
+    def _sub(self, e1, e2):
+
+        # implementing the subtraction of ND arrays
+
+        self.value = e1 - e2
+
+    def _neg(self, e1):
+
+        self.value = -e1
+
+    def _matmul(self, e1, e2):
+
+        self.value = e1@e2
+
+    def __le__(self, e2):
+
+        e3 = create_and_record_constraint(self, e2)
+        e3._parents = [self.uid, None, e2.uid, None, None, None, None]
+
+        return e3
+
+    def __ge__(self, e2):
+
+        e3 = create_and_record_constraint(self, e2)
+        e3._parents = [self.uid, e2.uid, None, None, None, None, None]
+
+        return e3
+
+    def __eq__(self, e2):
+
+        e3 = create_and_record_constraint(self, e2)
+        e3._parents = [self.uid, None, None, e2.uid, None, None, None]
+
+        return e3
+
+    @property
+    def shape(self):
+        return self._shape
+
+    @shape.setter
+    def shape(self, s):
+        self._shape = s
+
+def create_and_record_constraint(*args):
+
+    e3 = CE.anon_var()
+    tasks = [e._task for e in args]
+    e3._task = reduce(TM.least_common_ancestor, tasks)
+    e3._task._expressions[e3.uid] = e3
+
+    return e3
+
+    # e3.record_as_child_of_parents(*args)
+
+    
+
