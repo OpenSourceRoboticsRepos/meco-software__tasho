@@ -48,6 +48,8 @@ class ConstraintExpression(Variable):
 
         self._norm = 'L2'
         self._hard = True
+        self._pure_objective = False
+        self.value = {}
 
     def __call__(self, *args, **kwargs):
 
@@ -83,10 +85,14 @@ class ConstraintExpression(Variable):
         arg_types = ['expr', 'lb', 'ub', 'eq', 'weight', 'gain', 'slack']
 
         for i in range(len(arg_types)):
-            if args[i]:
+            if args[i] is not None:
                 self.value[arg_types[i]] = args[i]
 
-        if self._hard:
+        if self._pure_objective:
+            self.value['obj'] = self.value['expr']
+            self.value['cons'] = set()
+
+        elif self._hard:
             if 'eq' in self.value:
                 self.value['cons'] = {self.value['expr'] == self.value['eq']}
             elif 'lb' in self.value and 'ub' in self.value:

@@ -6,10 +6,11 @@ import logging
 
 from tasho.Expression import Expression
 from tasho.Variable import Variable
+from tasho.custom_variables import Ndarray
 
 class OCPGenerator:
 
-    def __init__(self, task, FreeTime, discretization_settings = None):
+    def __init__(self, task, FreeTime = False, discretization_settings = None):
         """ 
         A constructor for the OCP generator object.   
         """
@@ -78,73 +79,65 @@ class OCPGenerator:
 
     def _generate_task_ocp(self, stage_number):
 
-        # Replacing task placeholder states with rockit placeholder states
-
-        if stage_number > 0:
-            stage_str = "_stage"+str(stage_number)
-        else:
-            stage_str = ""
-
+       
+        # Create rockit expressions
         evaluated_expressions = set() #keep track of all expressions evaluated
         task = self.stage_tasks[stage_number]
-        for var in task.variables.values():
-            if var.type is not "magic_number":
-                var._x = self.tc.create_expression(var.uid + stage_str, var.type, var.shape, stage_number)
-            evaluated_expressions |= set([var.uid])
+        for var in task._expressions:
+            self._evaluate_expressions(task._expressions[var], task, evaluated_expressions, stage_number)               
         
-        # Evaluating all expressions in a topological order via DFS
-        for expr in task.expressions.values():
-
-            if expr.uid not in evaluated_expressions:
-                self._evaluate_expressions(expr, task, evaluated_expressions)
-        
-        # Add the constraints to the OCP 
-
-        for cons in task.constraints:
-            x = cons[0]
-            con = copy.deepcopy(task.constraint_expressions[cons[1]])
-            if con.expr in task.expressions:
-                con.constraint_dict['expression'] = task.expressions[con.expr].x
-            elif con.expr in task.variables:
-                con.constraint_dict['expression'] = task.variables[con.expr].x
-
-            # Converting other parameters of task constraints to their MX expressions
-            dict_vals = ['upper_limits', 'lower_limits', 'reference', 'gain']
-            for  d in dict_vals:
-                if d in con.constraint_dict:
-                    if isinstance(con.constraint_dict[d], Expression):
-                        con.constraint_dict[d] = task.expresssions[con.constraint_dict[d].uid].x
-                    elif isinstance(con.constraint_dict[d], Variable):
-                        con.constraint_dict[d] = task.variables[con.constraint_dict[d].uid].x
-
-            
-            if x == "initial":
-                self.tc.add_task_constraint({"initial_constraints":[con.constraint_dict]}, stage = stage_number)
-            elif x == "path":
-                self.tc.add_task_constraint({"path_constraints":[con.constraint_dict]}, stage = stage_number)
-            elif x == "terminal":
-                self.tc.add_task_constraint({"final_constraints":[con.constraint_dict]}, stage = stage_number)
+        # Add the constraints and objectives to the Rockit OCP stage
+        ocp = self.stages[stage_number]
+        for con_uid in task._constraints['initial']:
+            cons = task._expressions[con_uid]
+            for con in cons.value['cons']:
+                ocp.subject_to(ocp.at_t0(con))
+            if 'obj' in cons.value:
+                ocp.add_objective(ocp.at_t0(cons.value['obj']))
+        for cons in task._constraints['terminal']:
+            for con in task._expressions[cons].value['cons']:
+                ocp.subject_to(ocp.at_tf(con))
+            if 'obj' in task._expressions[cons].value:
+                ocp.add_objective(ocp.at_tf(task._expressions[cons].value['obj']))
+        for cons in task._constraints['path']:
+            for con in task._expressions[cons].value['cons']:
+                ocp.subject_to(con)
+            if 'obj' in task._expressions[cons].value:
+                ocp.add_objective(ocp.integral(task._expressions[cons].value['obj']))
 
         # setting the dynamics of the OCP
-        for var in task.variables.values():
-            if var.type == 'state':
-                assert task._state_dynamics[var.uid][0] == 'der'
-                var_der_uid = task._state_dynamics[var.uid][1]
-                if var_der_uid in task.expressions:
-                    self.tc.set_dynamics(var.x, task.expressions[var_der_uid].x, stage_number)
-                elif var_der_uid in task.variables:
-                    self.tc.set_dynamics(var.x, task.variables[var_der_uid].x, stage_number)
-                else:
+        for suid, s_d in task._states.items():
+            if 'der' in s_d:
+                ocp.set_der(task._expressions[suid].value, 
+                    task._expressions[s_d['der']].value)
+            elif 'next' in s_d:
+                    ocp.set_next(task._expressions[suid].value, 
+                        task._expressions[s_d['next']].value)
+            else:
                     raise Exception("Should not reach here")
 
 
-    def _evaluate_expressions(self, expr, task, exprs_evaluated):
+    def _evaluate_expressions(self, expr : Ndarray, task:TaskModel.Task, exprs_evaluated, stage_num):
 
-        # verify that all parent expressions are evaluated
-        for parent in expr._parent_uid:
-            if parent not in exprs_evaluated:
+        # verify that all parent expressions are evaluated, otherwise evaluate them
+        parent_list = []
+        for parent in task._parents[expr.uid]:
+            if parent not in exprs_evaluated and parent is not None:
                 #if parent not evaluated, evaluate it
-                self._evaluate_expressions(task._expressions[parent], task, exprs_evaluated)
+                self._evaluate_expressions(task._expressions[parent], task, exprs_evaluated, stage_num)
+            if parent:
+                parent_list.append(task._expressions[parent].value)
+            else:
+                parent_list.append(None)
         
-        expr.evaluate_expression(task)
-        exprs_evaluated |= set(expr.uid)
+        if expr.uid in task._controls:
+            expr.value = self.tc.create_control(str(expr.uid), expr.shape, stage = stage_num)
+        elif expr.uid in task._states:
+            expr.value = self.tc.create_state(str(expr.uid), expr.shape, 
+            init_parameter=False, stage = stage_num, warm_start=1)
+        elif expr.uid in task._parameters:
+            expr.value = self.tc.create_parameter(str(expr.uid), expr.shape, stage = stage_num)
+        else:
+            expr.eval(*parent_list)
+
+        exprs_evaluated.add(expr.uid)

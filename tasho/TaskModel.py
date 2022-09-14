@@ -33,12 +33,24 @@ class Task:
         self.sub_tasks = {}
 
         self._constraint_expressions = {}
-        self._constraints = {}
+        self._constraints = {'initial':set(), 'path':set(), 'terminal':set()}
         self._sub_tasks = {}
         self._magic_numbers = {}
         self._monitors = {}
         self._logger = logging.getLogger('AT_' + self._uid)
         self.graph = nx.DiGraph()
+
+    def _convert_task_graph_to_nx(self):
+
+        graph = self.graph
+
+        for euid in self._expressions:
+            graph.add_node(str(euid))
+            for par in self._parents[euid]:
+
+                if par is not None:
+                    graph.add_edge(str(par), str(euid))
+
         
     def _add_to_graph(self, entity):
         """
@@ -325,25 +337,25 @@ class Task:
         self._add_to_graph(con_expr)
         return con_expr
 
-    def add_constraint_expression(self, con_expr : ConstraintExpression):
+    # def add_constraint_expression(self, con_expr : ConstraintExpression):
 
-        """
-        Adds the given constraint expression into a task.
+    #     """
+    #     Adds the given constraint expression into a task.
 
-        :param con_expr: The constraint Expression object that needs to be added to the task.
-        :type con_expr: ConstraintExpression
-        """
+    #     :param con_expr: The constraint Expression object that needs to be added to the task.
+    #     :type con_expr: ConstraintExpression
+    #     """
 
-        if con_expr.uid not in self._constraint_expressions:
+    #     if con_expr.uid not in self._constraint_expressions:
             
-            # if the expression in con_expr not present in the task, add it
-            if con_expr.expr not in self._expressions or con_expr not in self._variables:
-                self.add_expr_recursively(con_expr._expression)
+    #         # if the expression in con_expr not present in the task, add it
+    #         if con_expr.expr not in self._expressions or con_expr not in self._variables:
+    #             self.add_expr_recursively(con_expr._expression)
             
-            self._constraint_expressions[con_expr.uid] = con_expr
-            self._add_to_graph(con_expr)
-        else:
-            self._logger.info("Not adding constraint expression " + con_expr.uid + " because a constraint expression with an identical uid exists.")
+    #         self._constraint_expressions[con_expr.uid] = con_expr
+    #         self._add_to_graph(con_expr)
+    #     else:
+    #         self._logger.info("Not adding constraint expression " + con_expr.uid + " because a constraint expression with an identical uid exists.")
 
     def remove_constraint_expression(self, con_expr):
 
@@ -399,12 +411,8 @@ class Task:
 
         for arg in args:
             
-            assert isinstance(arg, ConstraintExpression), "All arguments are expected to be constraint expressions."
-            assert (x, arg.uid) not in self._constraints, "The imposed constraint is already present among constraints of the task."
-            
-            self.add_constraint_expression(arg)
-            self._constraints[(x, arg.uid)] = (x, arg.uid)
-            self._add_to_graph((x, arg.uid))
+            assert isinstance(arg, ConstraintExpression), "All arguments are expected to be constraint expressions."            
+            self._constraints[x].add(arg.uid)
 
     def remove_initial_constraints(self, *args):
 
@@ -490,36 +498,92 @@ class Task:
         :param name: The argument should pass the SVG file name and the location in the following format "file_location/filename.svg" 
         :type name: string
         """
+
+        graph = pydot.Dot()
+        pydot_nodes = {}
+
+        for euid, expr in self._expressions.items():
+
+            node = pydot.Node(f"{expr.get_name}\n{str(euid)[0:8]}")
+            graph.add_node(node)
+            pydot_nodes[euid] = node
+
+            if isinstance(expr, ConstraintExpression):
+                node.set_shape("hexagon")
+                node.set_color("magenta")
+                
+                type_cons = ["initial", "path", "terminal"]
+                for con in type_cons:
+                    if euid in self._constraints[con]:
+                        node2 = pydot.Node(f"{con}\n{str(euid)[0:8]}")
+                        graph.add_node(node2)
+                        graph.add_edge(pydot.Edge(node, node2))
+                        node2.set_shape("box")
+                        node2.set_color("purple")
+
+
+            elif euid in self._states:
+                node.set_shape("doubleoctagon")
+                node.set_color("green")
+
+            elif euid in self._controls:
+                node.set_shape("doubleoctagon")
+                node.set_color("cyan")
+
+            elif euid in self._parameters:
+                node.set_shape("doubleoctagon")
+                node.set_color("blue")   
+                
+            elif euid in self._variables:
+                node.set_shape("doubleoctagon")
+                node.set_color("yellow")           
+                
+            elif euid in self._magic_numbers:
+                node.set_shape("doubleoctagon")
+                node.set_color("red")   
+
+                
+                
+
+            
+
+        # add the edges
+        for euid in self._expressions:
+            for parent in self._parents[euid]:
+                if parent is not None:
+                    graph.add_edge(pydot.Edge(pydot_nodes[parent], pydot_nodes[euid]))
+                
+                
+        # Add the dynamics edges
+
+        for suid, state in self._states.items():
+            
+            if 'der' in state:
+
+                graph.add_edge(pydot.Edge(pydot_nodes[state['der']], 
+                    pydot_nodes[suid], edge_color = 'violet', style = 'dashed'))
         
-        graph = nx.drawing.nx_pydot.to_pydot(self.graph)
+                # # set all the expression nodes to ellipses with green color
+        # for expr in self._expressions:
+        #     node = graph.get_node(expr)[0]
+        #     node.set_shape('ellipse')
+        #     node.set_color('green')
 
-        # set all the expression nodes to ellipses with green color
-        for expr in self._expressions:
-            node = graph.get_node(expr)[0]
-            node.set_shape('ellipse')
-            node.set_color('green')
 
-        # set all the variable nodes to circles and assign color based on the type
-        for var in self._variables.values():
-            node = graph.get_node(var.uid)[0]
-            node.set_shape("doubleoctagon")
-            type_to_color = {"state":"green", "control":"cyan", "parameter":"blue", "variable":"yellow", "magic_number":"red"}
-            node.set_color(type_to_color[var.type])
+        # # set all the constraint expressions to hexagons
+        # for var in self._constraint_expressions:
+        #     node = graph.get_node(var)[0]
+        #     node.set_shape("hexagon")
+        #     node.set_color("magenta")
 
-        # set all the constraint expressions to hexagons
-        for var in self._constraint_expressions:
-            node = graph.get_node(var)[0]
-            node.set_shape("hexagon")
-            node.set_color("magenta")
+        # # set all the constraints to boxes
+        # for var in self._constraints:
+        #     node = graph.get_node(f'"(\'{var[0]}\', \'{var[1]}\')"')[0]
+        #     node.set_shape("box")
+        #     node.set_color("purple")
 
-        # set all the constraints to boxes
-        for var in self._constraints:
-            node = graph.get_node(f'"(\'{var[0]}\', \'{var[1]}\')"')[0]
-            node.set_shape("box")
-            node.set_color("purple")
-
-        for var in self._state_dynamics:
-            graph.add_edge(pydot.Edge(self._state_dynamics[var][1], var, edge_color = 'violet', style = 'dashed'))
+        # for var in self._state_dynamics:
+        #     graph.add_edge(pydot.Edge(self._state_dynamics[var][1], var, edge_color = 'violet', style = 'dashed'))
 
         assert name[-4:] == '.svg', "The file format should be .svg"
         graph.write_svg(name)

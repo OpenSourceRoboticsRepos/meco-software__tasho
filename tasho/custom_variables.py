@@ -46,6 +46,8 @@ class Ndarray(Variable.Variable):
         e3.record_operation(self, e2)
         e3.eval = e3._matmul
 
+        return e3
+
     def __pos__(self):
 
         return self
@@ -70,24 +72,42 @@ class Ndarray(Variable.Variable):
 
         self.value = e1@e2
 
+    def objective(self):
+        
+        """
+        Create a soft constraint that is a pure objective.
+        """
+
+        e3 = create_and_record_constraint(self)
+        e3._pure_objective = True
+        e3._task._parents[e3.uid] = [self.uid, None, None, None, None, None, None]
+
+        return e3
+
     def __le__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
+
         e3 = create_and_record_constraint(self, e2)
-        e3._parents = [self.uid, None, e2.uid, None, None, None, None]
+        e3._task._parents[e3.uid] = [self.uid, None, e2.uid, None, None, None, None]
 
         return e3
 
     def __ge__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
+
         e3 = create_and_record_constraint(self, e2)
-        e3._parents = [self.uid, e2.uid, None, None, None, None, None]
+        e3._task._parents[e3.uid] = [self.uid, e2.uid, None, None, None, None, None]
 
         return e3
 
     def __eq__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
+
         e3 = create_and_record_constraint(self, e2)
-        e3._parents = [self.uid, None, None, e2.uid, None, None, None]
+        e3._task._parents[e3.uid] = [self.uid, None, None, e2.uid, None, None, None]
 
         return e3
 

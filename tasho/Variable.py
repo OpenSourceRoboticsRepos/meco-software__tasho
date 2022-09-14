@@ -1,5 +1,6 @@
 from abc import abstractclassmethod, abstractmethod
 import casadi as cs
+import numpy as np
 import uuid
 import tasho.TaskModel as TM
 from functools import reduce
@@ -38,8 +39,8 @@ class Variable:
         self._uid = uuid.uuid4()
         self._parents = []
         self._task = None
-        self.eval = raise_undefined_expression
-        self.value = raise_undefined_expression
+        # self.eval = raise_undefined_expression
+        # self.value = raise_undefined_expression
 
     @abstractclassmethod
     def symbolic(cls, name, *args, **kwargs):
@@ -72,10 +73,25 @@ class Variable:
 
         # self.record_as_child_of_parents(*args)
 
+    def convert_to_magic_number(self, e2):
+
+        """
+        Syntactic sugar for converting np.array or casadi.DM/casadi.MX types to 
+        (anonymous) Magic numbers.
+        """
+
+        
+        if type(e2) == cs.DM or type(e2) == cs.MX or type(e2) == np.ndarray:
+                e2 = self._task.magic_number("anon", value = e2)
+
+        return e2
+                
 
     def __add__(self, e2):
         
         # check types during creation of objects.
+        e2 = self.convert_to_magic_number(e2)
+
         assert type(self) == type(e2), f"trying to add type {type(self)} and type {type(e2)}"
 
         e3 = type(self).anon_var() # adding same types leads to same type.
@@ -86,12 +102,14 @@ class Variable:
 
     def __sub__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
+
         # check types during creation of objects.
         assert type(self) == type(e2), f"trying to subtract type {type(self)} and type {type(e2)}"
 
         e3 = type(self).anon_var() # subtracting same types leads to same type.
         e3.record_operation(self, e2)    
-        e3.eval = e3._subtract
+        e3.eval = e3._sub
 
         return e3
 
@@ -135,7 +153,7 @@ class Variable:
 
         raise Exception("Implement in child class")
 
-    def _subtract(self, e1, e2):
+    def _sub(self, e1, e2):
 
         raise Exception("Implement in child class")
 
