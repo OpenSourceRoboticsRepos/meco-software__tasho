@@ -38,45 +38,7 @@ class Task:
         self._magic_numbers = {}
         self._monitors = {}
         self._logger = logging.getLogger('AT_' + self._uid)
-        self.graph = nx.DiGraph()
 
-    def _convert_task_graph_to_nx(self):
-
-        graph = self.graph
-
-        for euid in self._expressions:
-            graph.add_node(str(euid))
-            for par in self._parents[euid]:
-
-                if par is not None:
-                    graph.add_edge(str(par), str(euid))
-
-        
-    def _add_to_graph(self, entity):
-        """
-        Adds a variable, expression, constraint expression or a constraint to the graph.
-        """
-        if isinstance(entity, Variable):
-            self.graph.add_node(entity.uid)
-            for x in entity._parent_uid: self.graph.add_edge(x, entity.uid)
-
-        elif isinstance(entity, ConstraintExpression):
-            self.graph.add_node(entity.uid)
-            self.graph.add_edge(entity.expr, entity.uid)
-
-        elif isinstance(entity[0], str) and isinstance(entity[1], str):
-            self.graph.add_node(entity)
-            self.graph.add_edge(entity[1], entity)
-
-    def _remove_from_graph(self, entity):
-        """
-        Recursively removes the expression and all its descendents from the graph
-        """
-        children =  list(self.graph.successors(entity))
-        for child in children:
-            if self.graph.has_node(child): self._remove_from_graph(child)
-
-        self.graph.remove_node(entity)
 
     def _add_new_variable_to_task(self, var):
 
@@ -132,19 +94,6 @@ class Task:
 
         return var
 
-        
-    # def create_variable(self, name, mid, type, shape, value = None):
-
-    #     var = Variable(name, mid, type, shape, value)
-    #     assert var.uid not in self._variables, name + " already used for a variable with the same meta-id."
-    #     self._variables[var.uid] = var
-
-    #     assert var.uid not in self._expressions, name + " already used for an expression"
-    #     # self._expressions[var.uid] = var
-
-    #     self._add_to_graph(var)
-
-    #     return var
 
     def add_variable(self, var : Variable):
 
@@ -182,29 +131,7 @@ class Task:
         :type new_var: tasho.Expression or tasho.Variable
         """
 
-        assert old_var.shape == new_var.shape, "Attempting to substitute variable with a variable of different shape"
-
-        # remove the derivative of the old variable
-        if isinstance(old_var, Variable) and old_var.type == 'state': self._state_dynamics.pop(old_var.uid)
-
-        # assign the new variable as the derivative of other expressions that had the old variable as the derivative
-        for x in self._state_dynamics.values():
-            if x[1] == old_var.uid: x[1] = new_var.uid
-
-        # Assign the new var to all the children of the old variable
-        for c in self.graph.successors(old_var.uid): 
-            i = self._expressions[c]._parent_uid.index(old_var.uid)
-            self._expressions[c]._parent_uid[i] = new_var.uid
-            self.graph.add_edge(new_var.uid, self._expressions[c].uid) # adding a new connection in the graph
-
-        self.add_expr_recursively(new_var) # adding all the ancestors of new_var recursively
-        
-        if isinstance(old_var, Variable): self._variables.pop(old_var.uid) #deleting the old variable
-        else:   self._expressions.pop(old_var.uid)
-
-        #remove the old node from the graph
-        self.graph.remove_node(old_var.uid)
-
+        raise Exception("Unimplemented")
 
     def remove_expression(self, expr):
 
@@ -216,36 +143,8 @@ class Task:
         :type expr: Expression/Variable object or a string with the expression's uid
         """
 
-        # TODO: remove derivative entries
-        if isinstance(expr, str): 
-            if expr in self.expressions:
-                expr = self.expressions[expr]
-            elif expr in self.variables:
-                expr = self.variables[expr]
-            else:
-                raise Exception(f"No variable or expression named {expr} exists in the task")
-        elif isinstance(expr, Variable) and not isinstance(expr, Expression) and expr.type == 'state': self._state_dynamics.pop(expr.uid)
+        raise Exception("Not implemented")
 
-        
-
-        children = list(self.graph.successors(expr.uid))
-        for c in children:
-            if c in self.expressions:
-                self.remove_expression(self.expressions[c])
-            elif c in self.variables:
-                self.remove_expression(self.variables[c])
-            elif c in self.constraint_expressions:
-                self.remove_constraint_expression(self.constraint_expressions[c])
-
-        if isinstance(expr, Expression):
-            self.expressions.pop(expr.uid)
-        elif isinstance(expr, Variable):
-            self.variables.pop(expr.uid)
-        else:
-            raise Exception("Should not reach here")
-        self.graph.remove_node(expr.uid)
-        
-        # raise Exception("Not implemented")
 
     def remove_expressions(self, *args):
 
@@ -282,49 +181,7 @@ class Task:
 
         assert 'der' not in self._states[var.uid], "continuous-time dynamics already assigned to the state"
         self._states[var.uid]['next'] = dyn.uid
-
     
-    # def create_expression(self, name, mid, expression, *parents):
-        
-    #     expr = Expression(name, mid, expression, *parents)
-    #     assert expr.uid not in self._expressions, name + " already used for an expression with the same meta-id."
-    #     self._expressions[expr.uid] = expr
-    #     self._add_to_graph(expr)
-    #     return expr
-
-    def add_expression(self, expr : Expression):
-
-        """
-        Adds an expression created outside into the task. It assumes that the parents of 
-        the expression are already in the task.
-
-        :param expr: The expression that must be added to the task.
-        :type expr: Expression.
-        """
-        if expr.uid not in self._expressions:
-            self._expressions[expr.uid] = expr
-            self._add_to_graph(expr)
-        else:
-            self._logger.info("Not adding expression " + expr.uid + " because an expression with identical uid already exists.")
-
-    def add_expr_recursively(self, expr : Expression):
-
-        """
-        Adds and expression into the task. It does not assume that its parents are already in the task.
-        It also recursively adds its parent expressions into the task.
-
-        :param expr: The expression that must be added to the task.
-        :type expr: Expression.
-        """
-
-        if expr.uid in self._expressions or expr.uid in self._variables: return
-        
-        if isinstance(expr, Expression): 
-            for p in expr._parents: self.add_expr_recursively(p)
-            self.add_expression(expr)
-        elif isinstance(expr, Variable): self.add_variable(expr)
-        else: raise Exception("Must not reach here!")
-
     def create_constraint_expression(self, name, mid, expression, constraint_hardness, **kwargs):
 
         """
@@ -337,7 +194,7 @@ class Task:
         self._add_to_graph(con_expr)
         return con_expr
 
-    # def add_constraint_expression(self, con_expr : ConstraintExpression):
+    def add_constraint_expression(self, con_expr : ConstraintExpression):
 
     #     """
     #     Adds the given constraint expression into a task.
@@ -346,38 +203,7 @@ class Task:
     #     :type con_expr: ConstraintExpression
     #     """
 
-    #     if con_expr.uid not in self._constraint_expressions:
-            
-    #         # if the expression in con_expr not present in the task, add it
-    #         if con_expr.expr not in self._expressions or con_expr not in self._variables:
-    #             self.add_expr_recursively(con_expr._expression)
-            
-    #         self._constraint_expressions[con_expr.uid] = con_expr
-    #         self._add_to_graph(con_expr)
-    #     else:
-    #         self._logger.info("Not adding constraint expression " + con_expr.uid + " because a constraint expression with an identical uid exists.")
-
-    def remove_constraint_expression(self, con_expr):
-
-        """
-        Removes the desired constraint expression from the graph.
-
-        :param con_expr: The constraint expresssion that must be removed.
-        :type con_expr: Constraint expression object or the uid string of the constraint expression.
-        """
-
-        if isinstance(con_expr, str): con_expr = self.constraint_expressions[con_expr]
-        else:
-            assert con_expr.uid in self.constraint_expressions, "Constraint expression to be removed not found in the task."
-
-        con_types = ["initial", "path", "terminal"]
-        for con in con_types:
-            if (con, con_expr.uid) in self._constraints:
-                self._remove_x_constraint(con, con_expr)
-
-        self._constraint_expressions.pop(con_expr.uid)
-        
-        self._remove_from_graph(con_expr.uid)
+        raise Exception("Not implemented")
 
     def add_path_constraints(self, *args):
 
@@ -464,32 +290,7 @@ class Task:
         assert task2.uid not in self._sub_tasks, task2.uid + " already one of the sub tasks."
         self._sub_tasks[task2.uid] = task2
 
-        # Composing the variables.
-        list(map(self.add_variable, task2._variables.values()))
-
-        # Composing the expressions
-        list(map(self.add_expression, task2._expressions.values()))
-        
-        # Composing the constraint expressions
-        #TODO: Make a smarter composition rather than a blind intersection of all different constraints.
-        list(map(self.add_constraint_expression, task2._constraint_expressions.values()))
-
-        # Composing constraints
-        for cons in task2._constraints:
-
-            if cons not in self._constraints:
-                self._constraints[cons] = cons
-                self._add_to_graph(cons)
-            else:
-                raise Exception("Not implemented.")
-
-        # include the derivative information in the subtask
-        for d in task2._state_dynamics:
-            if d not in self._state_dynamics:
-                self._state_dynamics[d] = task2._state_dynamics[d]
-                
-            else:
-                self._logger.info(f"Derivative for {d} already exists in original task. Ignoring the derivative in task2" )
+        raise Exception("Not implemented") 
 
     def write_task_graph(self, name):
         """
@@ -542,10 +343,6 @@ class Task:
                 node.set_shape("doubleoctagon")
                 node.set_color("red")   
 
-                
-                
-
-            
 
         # add the edges
         for euid in self._expressions:
@@ -553,37 +350,18 @@ class Task:
                 if parent is not None:
                     graph.add_edge(pydot.Edge(pydot_nodes[parent], pydot_nodes[euid]))
                 
-                
         # Add the dynamics edges
-
         for suid, state in self._states.items():
-            
             if 'der' in state:
 
                 graph.add_edge(pydot.Edge(pydot_nodes[state['der']], 
                     pydot_nodes[suid], edge_color = 'violet', style = 'dashed'))
+            elif 'next' in state:
+                graph.add_edge(pydot.Edge(pydot_nodes[state['next']], 
+                    pydot_nodes[suid], edge_color = 'violet', style = 'dashed'))
         
-                # # set all the expression nodes to ellipses with green color
-        # for expr in self._expressions:
-        #     node = graph.get_node(expr)[0]
-        #     node.set_shape('ellipse')
-        #     node.set_color('green')
-
-
-        # # set all the constraint expressions to hexagons
-        # for var in self._constraint_expressions:
-        #     node = graph.get_node(var)[0]
-        #     node.set_shape("hexagon")
-        #     node.set_color("magenta")
-
-        # # set all the constraints to boxes
-        # for var in self._constraints:
-        #     node = graph.get_node(f'"(\'{var[0]}\', \'{var[1]}\')"')[0]
-        #     node.set_shape("box")
-        #     node.set_color("purple")
-
-        # for var in self._state_dynamics:
-        #     graph.add_edge(pydot.Edge(self._state_dynamics[var][1], var, edge_color = 'violet', style = 'dashed'))
+            else:
+                raise Exception("Should not reach here")
 
         assert name[-4:] == '.svg', "The file format should be .svg"
         graph.write_svg(name)
