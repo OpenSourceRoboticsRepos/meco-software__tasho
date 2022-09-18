@@ -467,6 +467,22 @@ def compose(name, mid, *args):
 
     return task 
 
+def load(file):
+
+    """
+    Unpickles a serialized task context.
+    """
+
+    ui = input("Are you sure you trust source of the object \
+            you want to unpickle? (y/n)\n")
+    if ui == 'y':
+        import dill as pickle
+        with open(file, 'rb') as fp:
+            loaded_task = pickle.load(fp)
+
+        return loaded_task
+    
+
 def least_common_ancestor(t1, t2):
 
     raise Exception("deprecated")
