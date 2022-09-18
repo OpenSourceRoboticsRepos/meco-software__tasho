@@ -1,24 +1,20 @@
-from numpy import isin
 from tasho.Variable import Variable
+import functools
 from tasho.ConstraintExpression import ConstraintExpression
-from tasho.Expression import Expression
 import logging
-import casadi as cs
-import networkx as nx
 import pydot
 import tasho.custom_variables as custom_variables
+import uuid
 
 class Task:
     """
     Task, the base class to build abstract tasks from. 
     """
 
-    def __init__(self, name, mid):
+    def __init__(self, name):
         
         self._name = name
-        self._mid = mid
-        self._uid = mid + '_' + name
-
+        self._uid = uuid.uuid4()
         self._expressions = {}
         self._parents = {}
         self._children = {}
@@ -32,12 +28,9 @@ class Task:
         self.super_task = None
         self.sub_tasks = {}
 
-        self._constraint_expressions = {}
         self._constraints = {'initial':set(), 'path':set(), 'terminal':set()}
-        self._sub_tasks = {}
-        self._magic_numbers = {}
         self._monitors = {}
-        self._logger = logging.getLogger('AT_' + self._uid)
+        self._logger = logging.getLogger(f"Task_[{str(self._uid)}] {self._name}")
 
 
     def _add_new_variable_to_task(self, var):
@@ -45,7 +38,7 @@ class Task:
         var._task = self
         self._expressions[var.uid] = var
         self._parents[var.uid] = []
-        self._children[var.uid] = []
+        self._children[var.uid] = set()
     
     def state(self, name, mid = "Ndarray", *args, **kwargs):
 
@@ -143,8 +136,34 @@ class Task:
         :type expr: Expression/Variable object or a string with the expression's uid
         """
 
-        raise Exception("Not implemented")
+        self._record_children()
+        # remove all its children
+        for c in self._children[expr._uid]:
+            if c in self._expressions:
 
+                self.remove_expression(self._expressions[c])
+
+        self._expressions.pop(expr._uid)
+        other_locations = [self._states, self._controls, self._magic_numbers,
+          self._parameters, self._variables, self._monitors, self._constraints["initial"],
+          self._constraints['path'], self._constraints['terminal'] ] 
+        self._remove_from_dicts(expr._uid, other_locations) 
+
+        # remove from state derivatives
+        for s in self._states.values():
+            if 'der' in s:
+                if expr._uid == s['der']:
+                    s.pop('der')
+            elif 'next' in s:
+                if expr._uid == s['next']:
+                    s.pop('next')
+                    
+    
+    def _remove_from_dicts(self, elem_key, *args):
+
+        for arg in args:
+            if elem_key in arg:
+                arg.pop(elem_key)
 
     def remove_expressions(self, *args):
 
@@ -286,13 +305,22 @@ class Task:
         For tasks, at the moment all the tasks are directly added. There is no checking for duplicates. Only the IDs
         of each task should be unique.
         """
-        
-        assert task2.uid not in self._sub_tasks, task2.uid + " already one of the sub tasks."
-        self._sub_tasks[task2.uid] = task2
+        list_of_attrs =  ["_expressions", "_parents", "_children", "_states",
+          "_controls", "_magic_numbers",
+          "_parameters", "_variables", "_monitors", "_constraints[\"initial\"]",
+          "_constraints['path']", "_constraints['terminal']", "_monitors"]
 
-        raise Exception("Not implemented") 
+        def update_task_context(a):
+            a._task = self
 
-    def write_task_graph(self, name):
+        # update task context of task2 expressions
+        functools.reduce(update_task_context, task2._expressions)
+
+        for attr in list_of_attrs:
+            getattr(self, attr).update(getattr(task2, attr))
+
+
+    def _generate_task_graph(self):
         """
         Write the task graph in to an SVG file saved at the file location.
 
@@ -300,8 +328,15 @@ class Task:
         :type name: string
         """
 
-        graph = pydot.Dot()
+        graph = pydot.Cluster(self._name)
         pydot_nodes = {}
+
+        # Generate the task graphs for the subtasks and add
+
+        for subtask in self.sub_tasks.values():
+            subgraph, subnodes = subtask._generate_task_graph()
+            graph.add_subgraph(subgraph)
+            pydot_nodes.update(subnodes)
 
         for euid, expr in self._expressions.items():
 
@@ -360,12 +395,43 @@ class Task:
                 graph.add_edge(pydot.Edge(pydot_nodes[state['next']], 
                     pydot_nodes[suid], edge_color = 'violet', style = 'dashed'))
         
-            else:
-                raise Exception("Should not reach here")
+            # else:
+            #     raise Exception("Should not reach here")
 
+        return graph, pydot_nodes
+
+    def write_task_graph(self, name = 'task_graph.svg'):
+
+        graph = pydot.Dot()
+        cluster_graph, _ = self._generate_task_graph()
+        graph.add_subgraph(cluster_graph)
         assert name[-4:] == '.svg', "The file format should be .svg"
         graph.write_svg(name)
-        
+    
+    def _record_children(self):
+
+        """
+        Record the children of all expressions.
+        """
+
+        for e in self._expressions:
+            for p in self._parents[e]:
+                if p is not None:
+                    self._children[p].add(e) 
+
+    def serialize(self, file):
+
+        """
+        Serialize the Task object.
+
+        :param file: The filename and location for task context serialization.
+        :type file: String
+        """
+
+        import dill as pickle
+        with open(file, 'wb') as fp:
+            pickle.dump(self, fp)
+
     @property
     def uid(self):
         return self._uid
@@ -394,7 +460,7 @@ def compose(name, mid, *args):
     and returns this new task.
     """
 
-    task = Task(name, mid)
+    task = Task(name)
 
     for arg in args:
         task.include_subtask(arg)
@@ -402,6 +468,8 @@ def compose(name, mid, *args):
     return task 
 
 def least_common_ancestor(t1, t2):
+
+    raise Exception("deprecated")
 
     if t1.uid == t2.uid:
 

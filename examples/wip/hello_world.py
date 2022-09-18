@@ -7,7 +7,7 @@ from tasho.OCPGenerator import OCPGenerator
 import casadi as cs
 
 #creating a task
-hello_task = Task("first", "hello_world")
+hello_task = Task("first")
  
 # create a double integrator system
 x1 = hello_task.state("x1", shape = (1,1))
@@ -35,12 +35,21 @@ hello_task.add_path_constraints( (x1@x1 + x2@x2 + u@u).objective(),
 hello_task.add_terminal_constraints(x1 == cs.DM([1]),
                                     (x1@x1).objective())
 
+hello_task.serialize("hello_task.pickle")   
+
+
+
 OCP_gen = OCPGenerator(hello_task, False, {"time_period": 10, "horizon_steps":10})
 
 OCP_gen.tc.solve_ocp()
 
 # Uncomment the following line to generate the task graph - before the substitution
+hello_task.remove_expression(x0)
+hello_task.remove_expression(x1)
+
 hello_task.write_task_graph("before_sub.svg")
+hello_task._record_children()
+
 
 # # change the variable x and verify that the expressions dependant also change
 # y = Variable("y", "Hello_world", "state", (2,1))

@@ -122,9 +122,10 @@ class Ndarray(Variable.Variable):
 def create_and_record_constraint(*args):
 
     e3 = CE.anon_var()
-    tasks = [e._task for e in args]
-    e3._task = reduce(TM.least_common_ancestor, tasks)
+    assert all(args[0]._task._uid == e._task._uid for e in args), "operands not from same task"
+    e3._task = args[0]._task
     e3._task._expressions[e3.uid] = e3
+    e3._task._children[e3.uid] = set()
 
     return e3
 

@@ -62,14 +62,17 @@ class Variable:
         """
         Record the operation in the task's expression graph
         """
-        tasks = [e._task for e in args]
-        self._task = reduce(TM.least_common_ancestor, tasks)
+        tasks = [e._task._uid for e in args]
+        assert all(tasks[0] == t for t in tasks), "not all operands are from the same \
+            task context"
+        self._task = args[0]._task
+        # self._task = reduce(TM.least_common_ancestor, tasks)
 
         task = self._task
         task._expressions[self.uid] = self
         
         task._parents[self.uid] = [e.uid for e in args] #common_parents
-        task._children[self.uid] = {}
+        task._children[self.uid] = set() 
 
         # self.record_as_child_of_parents(*args)
 
@@ -164,21 +167,6 @@ class Variable:
     def _neg(self, e1):
 
         raise Exception("Implement in child class")
-
-    def record_as_child_of_parents(self, *args):
-
-        """
-        record that this object is the child of all its parents that are
-        sent as the arguments
-        """
-        
-        task = self._task
-        for e in args:
-            if e.uid in task._children:
-                task._children[e.uid] = task._children[e.uid] | self.uid
-            else:
-                task._children[e.uid] = {self.uid}
-
 
     @property
     def get_name(self):
