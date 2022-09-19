@@ -1,5 +1,6 @@
 # declare custom variable types
 
+from sqlite3 import sqlite_version_info
 import tasho.Variable as Variable
 from tasho.ConstraintExpression import ConstraintExpression as CE
 
@@ -109,19 +110,33 @@ class Ndarray(Variable.Variable):
         e3._task._parents[e3.uid] = [self.uid, None, None, e2.uid, None, None, None]
 
         return e3
+    
+    def _slicing_nd_array(self, slicing):
+
+            def _slicing_local(inp):
+                self.value = inp[slicing] 
+
+            return _slicing_local
 
 
     def __getitem__(self, slicing):
 
         e = type(self).anon_var()
+        def _slicing_fun(inp):
+            return inp[slicing]
+        e._custom_expr(_slicing_fun, self)
+
+        return e
+
+    def _transpose(self, inp):
+            self.value = inp.T 
+
+    @property
+    def T(self):
+
+        e = type(self).anon_var()
         e.record_operation(self)
-
-        def _slicing_nd_array(inp):
-
-            e.value = inp[slicing]
-        
-        e.eval = _slicing_nd_array
-
+        e.eval = e._transpose
         return e
 
     @property

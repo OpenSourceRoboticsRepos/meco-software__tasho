@@ -38,9 +38,7 @@ def P2P(robot, link_name, rot_tol = 1e-3):
 
     # Current pose of the specified link
     fk_link_pose = lambda q : robot.fk(q)[link_name]
-    fk_pose = Ndarray("pose_"+str(link_name))
-    fk_pose.eval = fk_link_pose
-    fk_pose.record_operation(q)
+    fk_pose = p2p.expression("pose_"+str(link_name), fk_link_pose, q)
 
     #    joint_pos_residual = (q - current_location).name("init_pos_res")
     qd_0_con = (qd == cs.DM(robot.nq, 1)).name("stationary_qd")

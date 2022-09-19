@@ -88,7 +88,19 @@ class Variable:
                 e2 = self._task.magic_number("anon", value = e2)
 
         return e2
+    
                 
+    def _eval_custom_expr(self, *args):
+
+        self.value = self._custom_fun(*args)
+        
+    def _custom_expr(self, fun, *args):
+
+        reduce(self.convert_to_magic_number, args)
+        self.record_operation(*args)
+        self._custom_fun = fun
+        self.eval = self._eval_custom_expr
+
 
     def __add__(self, e2):
         
@@ -172,6 +184,7 @@ class Variable:
     def _neg(self, e1):
 
         raise Exception("Implement in child class")
+        
 
     @property
     def get_name(self):

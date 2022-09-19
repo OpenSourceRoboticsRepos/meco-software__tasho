@@ -90,7 +90,17 @@ class Task:
         self._magic_numbers[var.uid] = {}
 
         return var
+    
+    def expression(self, name, fun, *args, **kwargs):
 
+        if 'mid' not in kwargs:
+            kwargs['mid'] = 'Ndarray'
+        Var = getattr(custom_variables, kwargs['mid'])
+        var = Var(name)
+
+        var._custom_expr(fun, *args)
+
+        return var
 
     def add_variable(self, var : Variable):
 
