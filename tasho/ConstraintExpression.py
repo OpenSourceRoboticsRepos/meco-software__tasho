@@ -60,7 +60,11 @@ class ConstraintExpression(Variable):
 
             # create a slack variable in the task
             raise Exception("Not implemented")
+        vars = ['weight', 'gain', 'lb', 'ub', 'eq'] 
 
+        for v in vars:
+            if v in kwargs:
+                kwargs[v] = self.convert_to_magic_number(kwargs[v])
 
         if 'weight' in kwargs:
             self._task._parents[self.uid][4] = kwargs['weight'].uid
@@ -79,6 +83,8 @@ class ConstraintExpression(Variable):
             self._norm = kwargs['norm']
         if 'name' in kwargs:
             self._name = kwargs['name']
+            
+        return self
 
     def eval(self, *args):
 

@@ -1,11 +1,10 @@
-from tasho.ConstraintExpression import ConstraintExpression
-from tasho.TaskModel import Task
-from tasho.Expression import Expression
-from tasho.templates.BoxConstraint import BoxConstraint
+import tasho.TaskModel as TM
+import casadi as cs
+from tasho.custom_variables import Ndarray
 from tasho.templates.ConstraintSE3 import ConstraintSE3
 from tasho.templates.Regularization import Regularization
 
-def P2P(robot, link_name, goal_pose, current_location, rot_tol = 1e-3):
+def P2P(robot, link_name, rot_tol = 1e-3):
 
     """
     Abstract task that returns a jointspace point-to-point motion task object.
@@ -23,35 +22,43 @@ def P2P(robot, link_name, goal_pose, current_location, rot_tol = 1e-3):
     :type current_location: n-dimensional vector.
     """
 
-    p2p = Task(robot.name, "P2P")
+    p2p = TM.Task(robot.name+"_P2P")
     
     # creating the state and control variables
-    q = p2p.create_variable(robot.name, "q", "state", (robot.nq, 1))
-    qd = p2p.create_variable(robot.name, "qd", "state", (robot.nq, 1))
-    qdd = p2p.create_variable(robot.name, "qdd", "control", (robot.nq, 1))
+    q = p2p.state('q', shape = (robot.nq, 1))
+    qd = p2p.state('qd', shape =(robot.nq, 1))
+    qdd = p2p.control('qdd',shape = (robot.nq, 1))
+
+    goal_pose = p2p.parameter('EE_goal', shape = (4,4))
+    current_location = p2p.parameter('q0', shape = (robot.nq, 1))
 
     # setting the derivatives of the position and velocity terms
     p2p.set_der(q, qd)
     p2p.set_der(qd, qdd)
 
     # Current pose of the specified link
-    fk_pose = Expression(robot.name, "pose_"+str(link_name), lambda q : robot.fk(q)[link_name], q)
+    fk_link_pose = lambda q : robot.fk(q)[link_name]
+    fk_pose = Ndarray("pose_"+str(link_name))
+    fk_pose.eval = fk_link_pose
+    fk_pose.record_operation(q)
 
-    joint_pos_residual = Expression(q.uid +"_"+ current_location.uid, "error", lambda q, c : q - c, q, current_location)
-
+    #    joint_pos_residual = (q - current_location).name("init_pos_res")
+    qd_0_con = (qd == cs.DM(robot.nq, 1)).name("stationary_qd")
     # Add the initial joint position constraint
-    p2p.add_initial_constraints(ConstraintExpression(q.uid, "equality", joint_pos_residual, "hard", reference = 0),
-                                ConstraintExpression(qd.uid, "stationary", qd, "hard", reference = 0))
+
+    p2p.add_initial_constraints( (q == current_location).name("init_pos_con"),
+                               qd_0_con )
+
 
     # Adding the joint position, velocity and acceleration limits
-    p2p.add_path_constraints(BoxConstraint(q, robot.joint_lb, robot.joint_ub),
-                            BoxConstraint(qd, robot.joint_vel_lb, robot.joint_vel_ub),
-                            BoxConstraint(qdd, robot.joint_acc_lb, robot.joint_acc_ub),
-                            Regularization(qdd, 1e-3))
+    p2p.add_path_constraints((q <= robot.joint_ub)(lb = robot.joint_lb, name = "q_limits"),
+                            (qd <= robot.joint_vel_ub)(lb = robot.joint_vel_lb, name = 'qd_limits'),
+                            (qdd <= robot.joint_acc_ub)(lb = robot.joint_acc_lb, name = 'qdd_limits'), 
+                            Regularization(qdd, cs.DM(1e-3)))
 
     # Pose error between the specified link and the desired link
-    p2p.add_terminal_constraints(*ConstraintSE3(fk_pose, goal_pose, rot_tol),
-                              ConstraintExpression(qd.uid, "stationary", qd, "hard", reference = 0))
+    p2p.add_terminal_constraints(ConstraintSE3(fk_pose, goal_pose, rot_tol),
+                               qd_0_con)
 
     return p2p
 

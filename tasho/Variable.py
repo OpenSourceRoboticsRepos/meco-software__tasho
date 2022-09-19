@@ -126,16 +126,21 @@ class Variable:
     
     def __le__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
+
         assert type(self) == type(e2), "<= on lhs and rhs of different types"
         raise Exception("Unimplemented")
 
     def __ge__(self, e2):
+
+        e2 = self.convert_to_magic_number(e2)
 
         assert type(self) == type(e2), ">= on lhs and rhs of different types"
         raise Exception("Unimplemented")
 
     def __eq__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
         assert type(self) == type(e2), "== on lhs and rhs of different types"
         raise Exception("Unimplemented")
 

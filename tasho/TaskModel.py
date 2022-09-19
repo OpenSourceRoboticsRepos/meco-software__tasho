@@ -69,6 +69,8 @@ class Task:
         self._add_new_variable_to_task(var)
         self._parameters[var.uid] = {}
 
+        return var
+
     def variable(self, name, mid = "Ndarray", *args, **kwargs):
 
         Var = getattr(custom_variables, mid)
@@ -76,6 +78,8 @@ class Task:
 
         self._add_new_variable_to_task(var)
         self._variables[var.uid] = {}
+
+        return var
 
     def magic_number(self, name, mid = "Ndarray", *args, **kwargs):
 

@@ -2,8 +2,6 @@
 
 import tasho.Variable as Variable
 from tasho.ConstraintExpression import ConstraintExpression as CE
-import tasho.TaskModel as TM
-from functools import reduce
 
 class Ndarray(Variable.Variable):
 
@@ -40,6 +38,7 @@ class Ndarray(Variable.Variable):
 
     def __matmul__(self, e2):
 
+        e2 = self.convert_to_magic_number(e2)
         assert isinstance(self, Ndarray) and isinstance(e2, Ndarray)
 
         e3 = Ndarray.anon_var()
@@ -110,6 +109,20 @@ class Ndarray(Variable.Variable):
         e3._task._parents[e3.uid] = [self.uid, None, None, e2.uid, None, None, None]
 
         return e3
+
+
+    def __getitem__(self, slicing):
+
+        e = type(self).anon_var()
+        e.record_operation(self)
+
+        def _slicing_nd_array(inp):
+
+            e.value = inp[slicing]
+        
+        e.eval = _slicing_nd_array
+
+        return e
 
     @property
     def shape(self):
