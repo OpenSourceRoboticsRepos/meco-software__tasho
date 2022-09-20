@@ -116,6 +116,26 @@ class OCPGenerator:
             else:
                     raise Exception("Should not reach here")
 
+    def set_value(self, expr, value, stage = 0):
+        ocp = self.stages[stage]
+        task = self.stage_tasks[stage]
+
+        ocp.set_value(task._expressions[expr.uid].value, value)
+
+    def set_initial(self, expr, value, stage = 0):
+
+        self.stages[stage].set_value(expr.value, value)
+
+    def sol_sample(self, expr, stage = 0):
+
+        ocp = self.stages[stage]
+        task = self.stage_tasks[stage]
+
+        t_grid, expr_sol = self.tc.sol_sample(task._expressions[expr.uid].value, stage = stage)
+
+        return t_grid, expr_sol
+        
+
 
     def _evaluate_expressions(self, expr : Ndarray, task:TaskModel.Task, exprs_evaluated, stage_num):
 

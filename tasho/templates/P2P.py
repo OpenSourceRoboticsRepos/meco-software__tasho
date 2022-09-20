@@ -58,5 +58,5 @@ def P2P(robot, link_name, rot_tol = 1e-3):
     p2p.add_terminal_constraints(ConstraintSE3(fk_pose, goal_pose, rot_tol),
                                qd_0_con)
 
-    return p2p
+    return p2p, [goal_pose, current_location, q, qd]
 
