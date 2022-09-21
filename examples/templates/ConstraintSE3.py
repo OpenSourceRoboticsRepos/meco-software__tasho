@@ -5,8 +5,6 @@ from tasho.utils.geometry import rotmat_to_axisangle2
 
 def ConstraintSE3(expression, reference, rot_tol = 1e-4):
 
-    assert expression.shape == (4,4), "The SE3 expression does not have the 4X4 shape"
-    assert reference.shape == (4,4), "The SE3 reference does not have the 4X4 shape"
 
     # @TODO: assert that both the poses are defined w.r.t to the same inertial reference frame
 

@@ -2,7 +2,9 @@
 New hello world examples that uses TaskModel.
 """
 
+import tasho
 from tasho.TaskModel import Task
+import tasho.TaskModel
 from tasho.OCPGenerator import OCPGenerator
 import casadi as cs
 
@@ -22,7 +24,7 @@ hello_task.set_der(x2, x1)
 
 x0 = hello_task.magic_number("x0", value = cs.DM([0]))
 
-x0_con = (x1 == x0).name("x0_con")
+x0_con = (x1 == x0)(name = "x0_con")
 
 hello_task.add_initial_constraints(x0_con,
                                    x2 == cs.DM([1]))
@@ -37,6 +39,8 @@ hello_task.add_terminal_constraints(x1 == cs.DM([1]),
 
 hello_task.serialize("hello_task.pickle")   
 
+del hello_task
+hello_task = tasho.TaskModel.load("hello_task.pickle")
 
 
 OCP_gen = OCPGenerator(hello_task, False, {"time_period": 10, "horizon_steps":10})

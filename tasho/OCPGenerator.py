@@ -124,7 +124,9 @@ class OCPGenerator:
 
     def set_initial(self, expr, value, stage = 0):
 
-        self.stages[stage].set_value(expr.value, value)
+        ocp = self.stages[stage]
+        task = self.stage_tasks[stage]
+        ocp.set_initial(task._expressions[expr.uid].value, value)
 
     def sol_sample(self, expr, stage = 0):
 

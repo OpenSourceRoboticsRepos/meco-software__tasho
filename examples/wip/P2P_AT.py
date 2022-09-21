@@ -4,16 +4,14 @@ A simple point-to-point motion task
 
 from time import sleep
 from tasho.templates.P2P import P2P
-from tasho.templates.Regularization import Regularization
 from robotsmeco import Robot as rob
 from tasho.OCPGenerator import OCPGenerator
 import numpy as np
 import casadi as cs
 
 # Use the SIMULATE variable to enable simulation on PyBullet
-SIMULATE = True
-
-case = 1
+SIMULATE = False
+case = 2
 
 if case == 1:
     robot = rob.Robot("kinova")
@@ -24,15 +22,17 @@ if case == 1:
     q0 = [1.0193752249977548, -0.05311582280659044, -2.815452580946695,
         1.3191046402052224, 2.8582660722530533, 1.3988994390898029,1.8226311094569714,
     ]
+    q0 = np.random.random((7,1))
+
 elif case == 2:
-    robot = rob.Robot("franka_panda")
+    robot = rob.Robot("iiwa7")
     link_name = 7
     goal_pose = np.array(
-            [[-1, 0, 0, 0.6], [0, 1, 0, 0.35], [0, 0, -1, 0.25], [0, 0, 0, 1]]
+            [[0, 1, 0, 0.6], [0, 0, -1, 0.0], [-1, 0, 0, 0.4], [0, 0, 0, 1]]
         )
     q0 = [-2.41764669e-01,  2.46839298e-01,  2.56913581e-01, -1.96144913e+00,
   -8.14570796e-02,  2.19022196e+00, -2.29644958e+00]
-    q0 = [0]*7
+    q0 = np.random.random((7,1))
     
 # robot.name = ""
 max_joint_acc = 360*3.14159/180
@@ -40,7 +40,7 @@ robot.set_joint_acceleration_limits(lb=cs.MX([-max_joint_acc]*robot.nq), ub=cs.M
 ndof = robot.nq
 
 # Using the template to create the P2P task
-task_P2P, vars = P2P(robot, link_name, cs.DM(0.001))
+task_P2P, vars = P2P(robot, link_name, cs.DM(1e-2))
 
 task_P2P.write_task_graph("after_sub.svg")
 
@@ -51,15 +51,15 @@ task_P2P.write_task_graph("after_sub.svg")
 horizon_steps = 10
 horizon_period = 3.0
 OCP_gen = OCPGenerator(task_P2P, False, {"time_period": horizon_period, "horizon_steps":horizon_steps})
-#q_ocp = OCP_gen.stage_tasks[0].variables['q_'+robot.name].x
-#OCP_gen.tc.set_initial(q_ocp, q0)
 
 OCP_gen.set_value(vars[0], goal_pose)
 OCP_gen.set_value(vars[1], q0)
+OCP_gen.set_initial(vars[2], q0)
 
+#Use the HSL ma27 for faster solutions
 OCP_gen.tc.set_ocp_solver(
     "ipopt", 
-    # {"ipopt":{"linear_solver":"ma27"}}
+    #{"ipopt":{"linear_solver":"ma27"}}
 )
 
 OCP_gen.tc.solve_ocp()

@@ -1,10 +1,9 @@
 import tasho.TaskModel as TM
 import casadi as cs
-from tasho.custom_variables import Ndarray
 from tasho.templates.ConstraintSE3 import ConstraintSE3
 from tasho.templates.Regularization import Regularization
 
-def P2P(robot, link_name, rot_tol = 1e-3):
+def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
 
     """
     Abstract task that returns a jointspace point-to-point motion task object.
@@ -52,10 +51,10 @@ def P2P(robot, link_name, rot_tol = 1e-3):
     p2p.add_path_constraints((q <= robot.joint_ub)(lb = robot.joint_lb, name = "q_limits"),
                             (qd <= robot.joint_vel_ub)(lb = robot.joint_vel_lb, name = 'qd_limits'),
                             (qdd <= robot.joint_acc_ub)(lb = robot.joint_acc_lb, name = 'qdd_limits'), 
-                            Regularization(qdd, cs.DM(1e-3)))
+                            Regularization(qdd, cs.DM(0.1)))
 
     # Pose error between the specified link and the desired link
-    p2p.add_terminal_constraints(ConstraintSE3(fk_pose, goal_pose, rot_tol),
+    p2p.add_terminal_constraints(*ConstraintSE3(fk_pose, goal_pose, rot_tol),
                                qd_0_con)
 
     return p2p, [goal_pose, current_location, q, qd]

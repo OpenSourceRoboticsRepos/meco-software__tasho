@@ -53,12 +53,15 @@ class ConstraintExpression(Variable):
 
     def __call__(self, *args, **kwargs):
 
-        if 'soft' in args:
+        task = self._task
+
+        if 'soft' in kwargs:
             self._hard = False
-            assert 'hard' not in args, "constraint can't be both hard and soft"
+            assert 'hard' not in kwargs, "constraint can't be both hard and soft"
             assert 'weight' in kwargs, "specify the weight of the soft con"
 
             # create a slack variable in the task
+
             raise Exception("Not implemented")
         vars = ['weight', 'gain', 'lb', 'ub', 'eq'] 
 
