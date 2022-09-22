@@ -108,7 +108,7 @@ class Task:
         Adds a Variable object created outside the self task to the self task.
 
         :param var: The Variable object that must be added to the task.
-        :type var: Variable object
+        :type var: Variable objecti
         """
 
         assert isinstance(var, Variable), "The provided argument is not a Variable object"
@@ -126,7 +126,7 @@ class Task:
 
         list(map(self.add_variable, args))
         
-    def substitute_expression(self, old_var, new_var):
+    def substitute_expression(self, expr, new_expr, delete_expr = True):
 
         """ 
         Substitutes any expression/variable in the task with another expression/variable. 
@@ -137,8 +137,24 @@ class Task:
         :param new_var: The replacing expression
         :type new_var: tasho.Expression or tasho.Variable
         """
+        self._record_children()
 
-        raise Exception("Unimplemented")
+        for c in self._children[expr._uid]:
+
+            self._parents[c] = [new_expr._uid if item == expr._uid else item
+                for item in self._parents[c]]    
+
+        # substitute in state derivatives
+        for s in self._states.values():
+            if 'der' in s:
+                if expr._uid == s['der']:
+                    s['der'] = new_expr._uid
+            elif 'next' in s:
+                if expr._uid ==  s['next']:
+                    s['next'] = new_expr._uid
+
+        if delete_expr:
+            self.remove_expression(expr)
 
     def remove_expression(self, expr):
 
@@ -161,7 +177,7 @@ class Task:
         other_locations = [self._states, self._controls, self._magic_numbers,
           self._parameters, self._variables, self._monitors, self._constraints["initial"],
           self._constraints['path'], self._constraints['terminal'] ] 
-        self._remove_from_dicts(expr._uid, other_locations) 
+        self._remove_from_dicts(expr._uid, *other_locations) 
 
         # remove from state derivatives
         for s in self._states.values():
@@ -177,7 +193,10 @@ class Task:
 
         for arg in args:
             if elem_key in arg:
-                arg.pop(elem_key)
+                if type(arg) == dict:
+                    arg.pop(elem_key)
+                elif type(arg) == set:
+                    arg.remove(elem_key)
 
     def remove_expressions(self, *args):
 
@@ -321,17 +340,20 @@ class Task:
         """
         list_of_attrs =  ["_expressions", "_parents", "_children", "_states",
           "_controls", "_magic_numbers",
-          "_parameters", "_variables", "_monitors", "_constraints[\"initial\"]",
-          "_constraints['path']", "_constraints['terminal']", "_monitors"]
+          "_parameters", "_variables", "_monitors", "_monitors"]
 
-        def update_task_context(a):
-            a._task = self
+        list_of_con_types = ["initial", "path", "terminal"]
 
         # update task context of task2 expressions
-        functools.reduce(update_task_context, task2._expressions)
+        # functools.reduce(_update_task_context(self), task2._expressions.values())
+        for key, val in task2._expressions.items():
+            val._task = self
 
         for attr in list_of_attrs:
             getattr(self, attr).update(getattr(task2, attr))
+
+        for con_type in list_of_con_types:
+            self._constraints[con_type].update(task2._constraints[con_type])
 
 
     def _generate_task_graph(self):
@@ -391,6 +413,9 @@ class Task:
             elif euid in self._magic_numbers:
                 node.set_shape("doubleoctagon")
                 node.set_color("red")   
+            
+            elif expr._name != 'anon':
+                node.set_color("green")
 
 
         # add the edges
@@ -427,6 +452,9 @@ class Task:
         """
         Record the children of all expressions.
         """
+
+        for e in self._expressions:
+            self._children[e] = set()
 
         for e in self._expressions:
             for p in self._parents[e]:
@@ -467,7 +495,7 @@ class Task:
         return self._constraint_expressions
 
 
-def compose(name, mid, *args):
+def compose(name, *args):
 
     """ 
     Creates a new task by composing all the tasks that are passed as arguments to the function.
@@ -495,6 +523,12 @@ def load(file):
             loaded_task = pickle.load(fp)
 
         return loaded_task
+
+def _update_task_context(task):
+    def update_fun(a):
+        a._task = task
+
+    return update_fun
     
 
 def least_common_ancestor(t1, t2):
