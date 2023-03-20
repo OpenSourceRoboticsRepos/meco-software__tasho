@@ -1,45 +1,45 @@
 # (wip) Returns a set of constraints that impose that a pincer End-effector surrounds a cylindrical object
 # in preparation for grasping
 
-from tasho.Expression import Expression
-from tasho.ConstraintExpression import ConstraintExpression
+from Rectangle import Rectangle, Cylinder
 
-def pre_pinch_grasp_cylinder(cylinder, EE_pose, cylinder_half_height, offset, grasp_height = 0):
+def cylinder_rectangle_parallel(cylinder : Cylinder, rectangle : Rectangle, dist):
 
     """
-    The cylinder and EE_pose expressions (both expressed in the same frame) are obtained as 
-    parameters and the function returns a constraint that imposes a pre-pinch grasp pose.
+    Imposes a constraint that the rectangle should be parallel to the cylinder. The rectangle's y axis is coincident with the cylinder's z-axis.
 
-    Assumptions:
-    - The cylinder axis is in the z-direction of the cylinder pose frame.
-    - Z-axis of the EE_pose frame points in the same direction as the fingers.
-    - Y-axis direction of the EE_pose frame is the same as the line connecting the gripper fingers.
+    :param cylinder: cylinder 
+    :type cylinder: Cylinder.
 
-    :param cylinder: Pose of the cylinder
-    :type cylinder: SE(3) expression
+    :param rectangle: The rectangle object.
+    :type rectangle: Rectangle.
 
-    :param EE_pose: Pose of the end-effector.
-    :type EE_pose: SE(3) expression.
-
-    :param offset: The distance by the which the EE is far away from the cylinder.
-    :type offset: Variable or Expression. (in m)
+    :param dist: The distance between the cylinder surface and the rectangle.
+    :type dist: floating-type scalar.
     """
 
-    # z axis of EE should be perpendicular to z-axis of the cylinder
-    z_perp = Expression("z_axis" + EE_pose.name + "_" + cylinder.name, "dot_prod", lambda a, b: a[0:3, 2].T@b[0:3, 2], cylinder, EE_pose)
-    z_perp_con = ConstraintExpression(EE_pose.name + cylinder.name, "axes_perp", z_perp, "hard", reference = 0)
+    cyl_rect_parallel_con = (cylinder.frame[0:3,2].T@rectangle.frame[0:3,1] == 1)(name = "Rect_cyl_parallel")
 
-    # y axis of EE should be perpendicular to the z-axis of the cylinder
-    y_z_perp = Expression("<" + EE_pose.name + "_z, " + cylinder.name + "_z>", "dot_prod", lambda a, b: a[0:3, 2].T@b[0:3, 2], cylinder, EE_pose)
-    fingers_horizontal_con = ConstraintExpression(EE_pose.name + cylinder.name, "axes_perp", y_z_perp, "hard", reference = 0)
+    cyl_in_rect_frame = rectangle.frame[0:3, 0:3].T@(cylinder.frame[0:3, 3] - rectangle.frame[0:3, 3])
 
-    # compute the expression for the vector between the center point of the gripper with offser and the 
-    # point on the cylinder axis at the gripper height
-    grasp_point = Expression(EE_pose.name + "_grasp _" + cylinder.name, "trans_distance",
-        lambda ee, cyl, off, gh : ee[0:3,3] + ee[0:3,2]*off - (cyl[0:3,3] + cyl[0:3,2]*gh),
-        EE_pose, cylinder, offset, grasp_height )
-    pre_grasp_con = Expression(EE_pose.name + "_grasp _" + cylinder.name, "eq_con", "hard", reference = 0)
+    cyl_rect_pose = cylinder.frame[0:3, 0:3].T@(cylinder.frame[0:3, 3] - rectangle.frame[0:3, 3])
+
+    rect_cyl_distance = (cyl_in_rect_frame[2] - cylinder.radius == dist)(name = "rect_cyl_distance")
+
+    rect_in_cyl_length_range = (cyl_in_rect_frame[0] <= rectangle.lx)(lb = -rectangle.lx, name = "rect_cyl_length_range")
+
+    #Ensure rectangle center is within the cylinder height range
+    rect_in_cyl_height_range = (cyl_rect_pose[2] <= cylinder.lz - rectangle.ly)(lb = rectangle.ly - cylinder.lz, name = "rect_in_cyl_height_range") 
+
+    return cyl_rect_parallel_con, rect_cyl_distance, rect_in_cyl_height_range, rect_in_cyl_length_range
+
+
+
+def antipodal_pregrasp_cylinder(two_finger_ee, cylinder, grasp_distance):
+
+    """
+    """
+
+    cylinder_rectangle_parallel(cylinder, two_finger_ee.left_finger_surface, grasp_distance)
+    cylinder_rectangle_parallel(cylinder, two_finger_ee.right_finger_surface,)
     
-    raise Exception("Not implemented")
-
-    return z_perp_con, fingers_horizontal_con, pre_grasp_con

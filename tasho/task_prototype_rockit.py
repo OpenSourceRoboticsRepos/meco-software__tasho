@@ -342,7 +342,7 @@ class task_context:
 
             if variable_type == "state" or variable_type == "control":
                 ocp.add_objective(
-                    ocp.integral(cs.sumsqr(expression - reference), grid="control")
+                    ocp.sum(cs.sumsqr(expression - reference), grid="control")
                     * weight
                 )
             elif variable_type == "variable":
@@ -468,7 +468,7 @@ class task_context:
                         if "norm" not in path_con or path_con["norm"] == "L2":
                             # print('L2 norm added')
                             obj_con = (
-                                ocp.integral(
+                                ocp.sum(
                                     cs.sumsqr(
                                         path_con["expression"] - path_con["reference"]
                                     ),

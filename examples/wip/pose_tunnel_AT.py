@@ -34,6 +34,8 @@ if case == 1:
                         cs.DM([0, 0, 0, 1]).T)
     q0 = [ 0.42280387,  1.56128753, -2.07387664,  1.1543891,   1.7809308,   2.03112421,
    4.02677039]
+    # np.random.random(10)
+    # q0 = np.random.random((7,1))
 
 
 tunnel_disembodiedEE, tunvars = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
@@ -52,6 +54,7 @@ task_P2P.write_task_graph("after_removal.svg")
 
 # Substituting the SE3_traj in tunnel-following with the fk_pose of the robot
 tunnel_task = TaskModel.compose("tunnel_following", tunnel_disembodiedEE, task_P2P)# .include_subtask(task_P2P)
+
 
 tunnel_task.write_task_graph("Composed tunnel task.svg")
 
@@ -81,10 +84,21 @@ OCP_gen.set_value(q0_ocp, q0)
 
 OCP_gen.tc.set_ocp_solver(
     "ipopt", 
-    # {"ipopt":{"linear_solver":"ma27"}} 
+    {"ipopt":{"linear_solver":"ma27"}} 
 )
+OCP_gen.tc.solve_ocp()
+
+from rockit import external_method
+method = external_method('rockit_fatrop_plugin',N=30, intg='rk')
+OCP_gen.stages[0].method(method)
 
 OCP_gen.tc.solve_ocp()
+meth = OCP_gen.tc.stages[0]._method
+tc = OCP_gen.tc
+tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
 
 st = OCP_gen.stage_tasks[0]
 # print(OCP_gen.tc.sol_sample(st.expressions['SE3_path_contouring'].x))

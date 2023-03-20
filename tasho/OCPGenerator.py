@@ -4,8 +4,6 @@ from tasho import TaskModel, task_prototype_rockit as tp
 import copy
 import logging
 
-from tasho.Expression import Expression
-from tasho.Variable import Variable
 from tasho.custom_variables import Ndarray
 
 class OCPGenerator:
@@ -104,6 +102,7 @@ class OCPGenerator:
             for con in task._expressions[cons].value['cons']:
                 ocp.subject_to(con)
             if 'obj' in task._expressions[cons].value:
+                # ocp.add_objective(ocp.sum(task._expressions[cons].value['obj']))
                 ocp.add_objective(ocp.integral(task._expressions[cons].value['obj']))
 
         # setting the dynamics of the OCP
@@ -131,7 +130,6 @@ class OCPGenerator:
 
     def sol_sample(self, expr, stage = 0):
 
-        ocp = self.stages[stage]
         task = self.stage_tasks[stage]
 
         t_grid, expr_sol = self.tc.sol_sample(task._expressions[expr.uid].value, stage = stage)
@@ -153,6 +151,7 @@ class OCPGenerator:
             else:
                 parent_list.append(None)
         
+        expr.eval(*parent_list)
         if expr.uid in task._controls:
             expr.value = self.tc.create_control(str(expr.uid), expr.shape, stage = stage_num)
         elif expr.uid in task._states:
@@ -160,7 +159,5 @@ class OCPGenerator:
             init_parameter=False, stage = stage_num, warm_start=1)
         elif expr.uid in task._parameters:
             expr.value = self.tc.create_parameter(str(expr.uid), expr.shape, stage = stage_num)
-        else:
-            expr.eval(*parent_list)
 
         exprs_evaluated.add(expr.uid)

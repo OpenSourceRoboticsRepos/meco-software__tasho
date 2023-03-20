@@ -14,7 +14,7 @@ class Ndarray(Variable.Variable):
     def symbolic(cls, name, *args, **kwargs):
         
         symvar = cls(name)
-        symvar.eval = lambda : symvar.value
+        symvar.eval = lambda : 0
         if 'shape' in kwargs:
             symvar.shape = kwargs['shape']
         else:
@@ -64,6 +64,12 @@ class Ndarray(Variable.Variable):
 
         self.value = e1 - e2
 
+    def _mul(self, e1, e2):
+
+        # implementing the element-wise multiplication of ND arrays
+
+        self.value = e1 * e2
+
     def _neg(self, e1):
 
         self.value = -e1
@@ -71,6 +77,41 @@ class Ndarray(Variable.Variable):
     def _matmul(self, e1, e2):
 
         self.value = e1@e2
+
+    def _div(self, e1, e2):
+
+        assert e2.shape == (1,1), "Only division by scalars allowed"
+
+        self.value = e1/e2
+
+    def _reciprocal(self, e1):
+
+        return 1/e1
+
+    def reciprocal(self):
+
+        e2 = type(self).anon_var()
+        e2.record_operation(self)
+        e2.eval = e2._reciprocal
+
+        return e2
+    
+    def create_slack(self):
+
+        """
+        Create a slack variable for the constraint, with the right 
+        dimensions, to be used for soft constraints
+        """
+
+        slack = self._task.control("slack", shape = None)
+        slack.record_operation(self)
+        slack.eval = slack._eval_slack
+        
+        return slack
+        
+    def _eval_slack(self, expr):
+
+        self.shape = expr.shape
 
     def objective(self):
         
@@ -131,6 +172,18 @@ class Ndarray(Variable.Variable):
     def _transpose(self, inp):
             self.value = inp.T 
 
+    def der(self):
+        
+        e = type(self).anon_var()
+        e.record_operation(self)
+        def raise_error():
+            raise Exception("Implement in the skill environment")
+
+        e.value = raise_error
+        return e 
+
+                
+
     @property
     def T(self):
 
@@ -157,7 +210,16 @@ def create_and_record_constraint(*args):
 
     return e3
 
-    # e3.record_as_child_of_parents(*args)
+def vertcat(*args):
 
+    assert all([isinstance(arg, Ndarray) for arg in args])
+    e = type(args[0]).anon_var()
+    import casadi as cs
+    def vertcat_fun(*inps):
+        return cs.vertcat(*inps)
+    e._task = args[0]._task
+    e._custom_expr(vertcat_fun, *args)
+
+    return e
     
 

@@ -96,11 +96,12 @@ class Variable:
         
     def _custom_expr(self, fun, *args):
 
-        reduce(self.convert_to_magic_number, args)
+        for arg in args:
+            self.convert_to_magic_number(arg)
+
         self.record_operation(*args)
         self._custom_fun = fun
         self.eval = self._eval_custom_expr
-
 
     def __add__(self, e2):
         
@@ -130,12 +131,27 @@ class Variable:
 
     def __mul__(self, e2):
 
-        raise Exception("Unimplemented")
+        e2 = self.convert_to_magic_number(e2)
+
+        # check types during creation of objects.
+        assert type(self) == type(e2), f"trying to subtract type {type(self)} and type {type(e2)}"
+
+        e3 = type(self).anon_var() # subtracting same types leads to same type.
+        e3.record_operation(self, e2)    
+        e3.eval = e3._mul
+
+        return e3
 
     def __truediv__(self, e2):
 
-        raise Exception("Unimplemented")
-    
+        e2 = self.convert_to_magic_number(e2)
+
+        e3 = type(self).anon_var()
+        e3.record_operation(self, e2)
+        e3.eval = e3._div
+
+        return e3
+        
     def __le__(self, e2):
 
         e2 = self.convert_to_magic_number(e2)

@@ -56,6 +56,13 @@ def cross_prod(x, y, format="MX"):
 
     return v
 
+def rotmat_to_axistimesangle(R, reg = 1e-6):
+
+    unnormalized_axis = cs.vertcat(
+        (R[2, 1] - R[1, 2]), (R[0, 2] - R[2, 0]), (R[1, 0] - R[0, 1])
+    )
+
+    return unnormalized_axis
 
 def rotmat_to_axisangle(R, reg = 1e-6):
 
@@ -77,3 +84,12 @@ def rotmat_to_axisangle2(R, reg = 1e-6):
     theta, axis = rotmat_to_axisangle(R, reg)
 
     return cs.vertcat(theta, axis)
+
+def rotate_z(theta):
+
+    R = type(theta).eye(3)
+    R[1:3, 1:3] = cs.vertcat(
+                    cs.horzcat(cs.cos(theta), -cs.sin(theta)),
+                    cs.horzcat(cs.sin(theta), cs.cos(theta)) )
+
+    return R

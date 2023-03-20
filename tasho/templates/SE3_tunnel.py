@@ -9,7 +9,7 @@ import casadi as cs
 from tasho.templates.Regularization import Regularization
 from tasho.TaskModel import Task
 from tasho.Expression import Expression
-from tasho.utils.geometry import rotmat_to_axisangle2
+from tasho.utils.geometry import rotmat_to_axisangle2, rotmat_to_axistimesangle
 
 def SE3Tunnel(name, SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size,
      prog_start = cs.DM(0), prog_end = cs.DM(1)):
@@ -40,7 +40,10 @@ def SE3Tunnel(name, SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_t
     error_trans_sumsqr = error_trans.T@error_trans
     angle_error = ang_axis[0].name("angle_error")
 
-    con_rot =  (angle_error <= rot_tunnel_size)#, "soft", ub = rot_tunnel_size, norm = 'L1', weight = rot_tunnel_L1penalty)
+    unnormalized_axis = SE3Tunnel.expression("ax_times_ang", rotmat_to_axistimesangle, error_rot)
+    axis_squared = unnormalized_axis.T@unnormalized_axis
+    con_rot = (axis_squared <= rot_tunnel_size@rot_tunnel_size)
+#     con_rot =  (angle_error <= rot_tunnel_size)#, "soft", ub = rot_tunnel_size, norm = 'L1', weight = rot_tunnel_L1penalty)
     con_trans = (error_trans_sumsqr <= trans_tunnel_size@trans_tunnel_size)
 
     # initial constraints: add starting s position, starting sd
@@ -56,8 +59,9 @@ def SE3Tunnel(name, SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_t
                                 (sdd <= acc_limit)(lb = -acc_limit),
                                 con_trans,
                                 # con_rot,
-                                (Regularization(angle_error, rot_reference_weight)),
-                                # (angle_error@rot_reference_weight).objective(),
+                              #   (Regularization(angle_error, rot_reference_weight)),
+                              #   (angle_error@rot_reference_weight).objective(),
+                                (axis_squared@rot_reference_weight).objective(),
                                 Regularization(error_trans, trans_reference_weight),
                                 Regularization(sdd, cs.DM(1e-1)), 
                                 Regularization(sd, cs.DM(1e-3)),

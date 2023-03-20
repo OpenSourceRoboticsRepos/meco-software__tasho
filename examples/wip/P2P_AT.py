@@ -3,6 +3,7 @@ A simple point-to-point motion task
 """
 
 from time import sleep
+from rockit import external_method
 from tasho.templates.P2P import P2P
 from robotsmeco import Robot as rob
 from tasho.OCPGenerator import OCPGenerator
@@ -13,16 +14,21 @@ import casadi as cs
 SIMULATE = False
 case = 2
 
+np.random.seed(1)
+
 if case == 1:
     robot = rob.Robot("kinova")
     link_name = 7
     goal_pose = np.array(
             [[0, 1, 0, 0.6], [1, 0, 0, 0.0], [0, 0, -1, 0.25], [0, 0, 0, 1]]
         )
-    q0 = [1.0193752249977548, -0.05311582280659044, -2.815452580946695,
-        1.3191046402052224, 2.8582660722530533, 1.3988994390898029,1.8226311094569714,
-    ]
-    q0 = np.random.random((7,1))
+    q0 = [0.13076655
+ ,0.11693502
+ ,0.25824743
+ ,0.24766357
+ ,0.65510748
+ ,0.56128428
+ ,0.0711551 ]   # q0 = np.random.random((7,1))
 
 elif case == 2:
     robot = rob.Robot("iiwa7")
@@ -30,8 +36,13 @@ elif case == 2:
     goal_pose = np.array(
             [[0, 1, 0, 0.6], [0, 0, -1, 0.0], [-1, 0, 0, 0.4], [0, 0, 0, 1]]
         )
-    q0 = [-2.41764669e-01,  2.46839298e-01,  2.56913581e-01, -1.96144913e+00,
-  -8.14570796e-02,  2.19022196e+00, -2.29644958e+00]
+    q0 = [0.21207505,
+ 0.72124042,
+ 0.40348726,
+ 0.19127458,
+ 0.56500338,
+ 0.92067654,
+ 0.0725751 ,]
     q0 = np.random.random((7,1))
     
 # robot.name = ""
@@ -46,26 +57,65 @@ task_P2P.write_task_graph("after_sub.svg")
 
 # Adjusting the regularization for better convergence
 #reg_jacc = task_P2P.constraint_expressions['reg_qdd_'+robot.name].change_weight(0.1)
-#task_P2P.add_path_constraints(Regularization(task_P2P.variables['qd_'+robot.name], 1))
+# task_P2P.add_path_constraints(Regularization(task_P2P.variables['qd_'+robot.name], 1))
 
-horizon_steps = 10
+horizon_steps = 20
 horizon_period = 3.0
 OCP_gen = OCPGenerator(task_P2P, False, {"time_period": horizon_period, "horizon_steps":horizon_steps})
+import time
+time_data = []
+failed_times = 0
+# OCP_gen.set_value(vars[0], goal_pose)
+OCP_gen.tc.set_ocp_solver(
+            "ipopt", 
+            {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":2}}
+        )
+for i in range(10):
+    try:
+        OCP_gen.set_value(vars[1], q0)
+        OCP_gen.set_initial(vars[2], q0)
+        # print(q0)
 
-OCP_gen.set_value(vars[0], goal_pose)
+        #Use the HSL ma27 for faster solutions
+        
+        tic = time.time()
+        OCP_gen.tc.solve_ocp()
+        time_data.append(time.time() - tic)
+    except:
+        print("\n\n\n\nFailed. \n\n\n\n")
+        failed_times += 1
+    np.random.seed(i+2)
+    q0 = np.random.random((7,1))
+    
+print(f"failed times = {failed_times}")
+print(f"time average = {sum(time_data)/(1000-failed_times)} and list = {time_data}")
+OCP_gen.tc.solve_ocp()
 OCP_gen.set_value(vars[1], q0)
 OCP_gen.set_initial(vars[2], q0)
+print(q0)
 
 #Use the HSL ma27 for faster solutions
 OCP_gen.tc.set_ocp_solver(
     "ipopt", 
-    #{"ipopt":{"linear_solver":"ma27"}}
+    {"ipopt":{"linear_solver":"ma27"}}
 )
-
 OCP_gen.tc.solve_ocp()
 
-t_grid, qsol = OCP_gen.sol_sample(vars[2])
-t_grid, q_dot_sol = OCP_gen.sol_sample(vars[3])
+# method = external_method('rockit_fatrop_plugin',N=20, intg='rk')
+# OCP_gen.stages[0].method(method)
+# OCP_gen.tc.solve_ocp()
+# meth = OCP_gen.tc.stages[0]._method
+# tc = OCP_gen.tc
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+
+
+
+# OCP_gen.tc.stages[0]._method.solve()
+
+# t_grid, qsol = OCP_gen.sol_sample(vars[2])
+# t_grid, q_dot_sol = OCP_gen.sol_sample(vars[3])
 
 if SIMULATE:
     # Visualization

@@ -54,15 +54,6 @@ class ConstraintExpression(Variable):
     def __call__(self, *args, **kwargs):
 
         task = self._task
-
-        if 'soft' in kwargs:
-            self._hard = False
-            assert 'hard' not in kwargs, "constraint can't be both hard and soft"
-            assert 'weight' in kwargs, "specify the weight of the soft con"
-
-            # create a slack variable in the task
-
-            raise Exception("Not implemented")
         vars = ['weight', 'gain', 'lb', 'ub', 'eq'] 
 
         for v in vars:
@@ -86,7 +77,22 @@ class ConstraintExpression(Variable):
             self._norm = kwargs['norm']
         if 'name' in kwargs:
             self._name = kwargs['name']
-            
+        
+        if 'soft' in kwargs:
+            self._hard = False
+            assert 'hard' not in kwargs, "constraint can't be both hard and soft"
+            assert 'weight' in kwargs, "specify the weight of the soft con"
+
+            # create a slack variable in the task
+            if self._norm == 'L-inf':
+                slack_var = self._task.control('slacks', shape = (1,1))
+            elif self._norm == 'L1' or self._norm == 'L2':
+                slack_var = self._task._expressions[
+                    self._task._parents[self.uid][0]].create_slack() 
+            else:
+                raise Exception("Should not reach here")   
+            self._task._parents[self._uid][6] = slack_var._uid
+
         return self
 
     def eval(self, *args):

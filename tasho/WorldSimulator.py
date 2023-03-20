@@ -61,6 +61,17 @@ class WorldSimulator:
         self.objectIDs = cylinderID
         return cylinderID
 
+    def add_stl(self, position, orientation, stl_file, fixed_base = False, mass = 1.0, mesh_scale = [1.0, 1.0, 1.0]):
+
+        collisionShapeId = p.createCollisionShape(p.GEOM_MESH, fileName = stl_file, meshScale = mesh_scale)
+        visualShapeId = p.createVisualShape(p.GEOM_MESH, fileName = stl_file, meshScale = mesh_scale)
+        
+        if fixed_base:  mass = 10000 # ugly proxy
+
+        shapeID = p.createMultiBody(mass, collisionShapeId, visualShapeId, position, orientation)
+
+        return shapeID
+
     def add_cube(self, pose, scale=1.0, fixedBase=True):
 
         if self.verbose:
@@ -136,6 +147,13 @@ class WorldSimulator:
             elif robot_name == "mmo_500_ppr":
                 robotID = p.loadURDF(
                     "/models/robots/MMO_500/mmo500_description/mmo_500_ppr.urdf",
+                    position,
+                    orientation,
+                    useFixedBase=fixedBase,
+                )
+            elif robot_name == "ur10":
+                robotID = p.loadURDF(
+                    "/models/robots/UniversalRobots/ur10/ur_description/urdf/ur10.urdf",
                     position,
                     orientation,
                     useFixedBase=fixedBase,

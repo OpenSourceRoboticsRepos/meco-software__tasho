@@ -29,6 +29,10 @@ def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
     qdd = p2p.control('qdd',shape = (robot.nq, 1))
 
     goal_pose = p2p.parameter('EE_goal', shape = (4,4))
+    # import numpy as np
+    # goal_pose  = p2p.magic_number('EE_goal', value = cs.DM(
+    #         [[0, 1, 0, 0.6], [0, 0, -1, 0.0], [-1, 0, 0, 0.4], [0, 0, 0, 1]]
+    #     ))
     current_location = p2p.parameter('q0', shape = (robot.nq, 1))
 
     # setting the derivatives of the position and velocity terms
@@ -51,11 +55,12 @@ def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
     p2p.add_path_constraints((q <= robot.joint_ub)(lb = robot.joint_lb, name = "q_limits"),
                             (qd <= robot.joint_vel_ub)(lb = robot.joint_vel_lb, name = 'qd_limits'),
                             (qdd <= robot.joint_acc_ub)(lb = robot.joint_acc_lb, name = 'qdd_limits'), 
-                            Regularization(qdd, cs.DM(0.1)))
+                            Regularization(qdd, cs.DM(0.01)),
+                            Regularization(qd, cs.DM(0.1)))
 
     # Pose error between the specified link and the desired link
     p2p.add_terminal_constraints(*ConstraintSE3(fk_pose, goal_pose, rot_tol),
                                qd_0_con)
 
-    return p2p, [goal_pose, current_location, q, qd, fk_pose]
+    return p2p, [goal_pose, current_location, q, qd, fk_pose, qdd]
 

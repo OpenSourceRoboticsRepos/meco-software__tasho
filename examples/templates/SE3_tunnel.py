@@ -14,23 +14,23 @@ def SE3Tunnel(name, SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_t
      prog_start = 0, prog_end = 1):
 
      
-    SE3Tunnel = Task(name, "SE3Tunnel")
+    SE3Tunnel = Task("SE3Tunnel")
 
-    s = SE3Tunnel.create_variable(name, "prog_var", "state", (1,1))
-    sd = SE3Tunnel.create_variable(name, "prog_vel", "state", (1,1))
-    sdd = SE3Tunnel.create_variable(name, "prog_acc", "control", (1,1))
+    s = SE3Tunnel.state("prog_var", shape = (1,1))
+    sd = SE3Tunnel.state("prog_vel", shape =(1,1))
+    sdd = SE3Tunnel.control("prog_acc", (1,1))
 
-    rot_tunnel_L1penalty = SE3Tunnel.create_variable(name, "rot_tunnel_L1penalty", "magic_number", (1,1), 20)
-    trans_tunnel_L1penalty = SE3Tunnel.create_variable(name, "trans_tunnel_L1penalty", "magic_number", (1,1), 20)
-    rot_reference_weight = SE3Tunnel.create_variable(name, "rot_weight", "magic_number", (1,1), 5)
-    trans_reference_weight = SE3Tunnel.create_variable(name, "trans_weight", "magic_number", (1,1), 5)
+    rot_tunnel_L1penalty = SE3Tunnel.magic_number("rot_tunnel_L1penalty", value=20)
+    trans_tunnel_L1penalty = SE3Tunnel.magic_number("trans_tunnel_L1penalty", value= 20)
+    rot_reference_weight = SE3Tunnel.magic_number("rot_weight", value = 5)
+    trans_reference_weight = SE3Tunnel.magic_number("trans_weight", value = 5)
 
-    SE3_traj = SE3Tunnel.create_variable(name, "SE3_traj", "control", (4,4))
+    SE3_traj = SE3Tunnel.state(name, "SE3_traj", "control", (4,4))
 
     SE3Tunnel.set_der(s, sd)
     SE3Tunnel.set_der(sd, sdd)
 
-    SE3_path = Expression(name, "SE3_path", lambda s : SE3_path_fun(s), s) 
+    SE3_path = SE3Tunnel.expression("SE3_path",  SE3_path_fun, s) 
     con_trans, con_rot = ConstraintSE3(SE3_traj, SE3_path, rot_tol = 1e-6)
 
     error_trans = con_trans._expression
