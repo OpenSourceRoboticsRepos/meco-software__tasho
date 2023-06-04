@@ -1,6 +1,4 @@
 # declare custom variable types
-
-from sqlite3 import sqlite_version_info
 import tasho.Variable as Variable
 from tasho.ConstraintExpression import ConstraintExpression as CE
 
@@ -180,9 +178,7 @@ class Ndarray(Variable.Variable):
             raise Exception("Implement in the skill environment")
 
         e.value = raise_error
-        return e 
-
-                
+        return e          
 
     @property
     def T(self):

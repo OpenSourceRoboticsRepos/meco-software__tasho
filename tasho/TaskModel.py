@@ -28,6 +28,11 @@ class Task:
         self.super_task = None
         self.sub_tasks = {}
 
+        # Assign time properly, either a parameter or a variable. If Variable, automatically choose free-time.
+        # If parameter or magic number, choose fixed-time during Rockit transcription.
+        self.t_start = 0.0
+        self.t_end = 5.0
+
         self._constraints = {'initial':set(), 'path':set(), 'terminal':set()}
         self._monitors = {}
         self._logger = logging.getLogger(f"Task_[{str(self._uid)}] {self._name}")
@@ -344,6 +349,8 @@ class Task:
 
         list_of_con_types = ["initial", "path", "terminal"]
 
+        #TODO: check for string duplicates, make sure no duplicates exist.
+
         # update task context of task2 expressions
         # functools.reduce(_update_task_context(self), task2._expressions.values())
         for key, val in task2._expressions.items():
@@ -356,7 +363,7 @@ class Task:
             self._constraints[con_type].update(task2._constraints[con_type])
 
 
-    def _generate_task_graph(self):
+    def _generate_task_graph(self, print_level = 3):
         """
         Write the task graph in to an SVG file saved at the file location.
 
@@ -369,10 +376,10 @@ class Task:
 
         # Generate the task graphs for the subtasks and add
 
-        for subtask in self.sub_tasks.values():
-            subgraph, subnodes = subtask._generate_task_graph()
-            graph.add_subgraph(subgraph)
-            pydot_nodes.update(subnodes)
+        # for subtask in self.sub_tasks.values():
+        #     subgraph, subnodes = subtask._generate_task_graph()
+        #     graph.add_subgraph(subgraph)
+        #     pydot_nodes.update(subnodes)
 
         for euid, expr in self._expressions.items():
 
@@ -436,16 +443,53 @@ class Task:
         
             # else:
             #     raise Exception("Should not reach here")
+        list_of_attrs =  ["_states",
+          "_controls", "_magic_numbers",
+          "_parameters", "_variables", "_monitors"]
+
+
+        # Don't print anonymous expressions, very inefficiently implemented
+        if print_level == 3:
+            return graph, pydot_nodes
+        
+        for euid in self._expressions:
+            if self._expressions[euid]._name == 'anon':
+                if isinstance(self._expressions[euid], ConstraintExpression):
+                    continue
+                if print_level == 2:
+                    stop_removing_anon = False
+                    for attr in list_of_attrs:
+                        if euid in getattr(self, attr):
+                            stop_removing_anon= True
+                            break
+                    if stop_removing_anon:
+                        continue
+                node = pydot_nodes[euid]
+                parents = []
+                children = []
+                edges = graph.get_edge_list()
+                for edge in edges:
+                    if edge.obj_dict['points'][1] == node.get_name():
+                        if graph.get_node(edge.obj_dict['points'][0]):
+                            parents.append(graph.get_node(edge.obj_dict['points'][0])[0])
+                        graph.del_edge(edge.obj_dict['points'])
+                    elif edge.obj_dict['points'][0] == node.get_name():
+                        children.append(graph.get_node(edge.obj_dict['points'][1])[0])
+                        graph.del_edge(edge.obj_dict['points'])
+                for par in parents:
+                    for child in children:
+                        graph.add_edge(pydot.Edge(par, child))
+                graph.del_node(node.get_name())
+
 
         return graph, pydot_nodes
 
-    def write_task_graph(self, name = 'task_graph.svg'):
+    def write_task_graph(self, name = 'task_graph', print_level = 2):
 
         graph = pydot.Dot()
-        cluster_graph, _ = self._generate_task_graph()
+        cluster_graph, _ = self._generate_task_graph(print_level=print_level)
         graph.add_subgraph(cluster_graph)
-        assert name[-4:] == '.svg', "The file format should be .svg"
-        graph.write_svg(name)
+        graph.write_svg(name+".svg")
     
     def _record_children(self):
 
