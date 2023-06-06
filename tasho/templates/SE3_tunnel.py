@@ -26,7 +26,7 @@ def SE3Tunnel(name, SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_t
     rot_reference_weight = SE3Tunnel.magic_number("rot_weight", value = cs.DM(20))
     trans_reference_weight = SE3Tunnel.magic_number("trans_weight", value = cs.DM(5))
 
-    SE3_traj = SE3Tunnel.control("SE3_traj", shape = (4,4))
+    SE3_traj = SE3Tunnel.control("floating_EE", shape = (4,4))
 
     SE3Tunnel.set_der(s, sd)
     SE3Tunnel.set_der(sd, sdd)

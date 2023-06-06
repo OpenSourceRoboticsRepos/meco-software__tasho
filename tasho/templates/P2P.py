@@ -1,5 +1,6 @@
 import tasho.TaskModel as TM
 import casadi as cs
+import numpy as np
 from tasho.templates.ConstraintSE3 import ConstraintSE3
 from tasho.templates.Regularization import Regularization
 
@@ -44,7 +45,7 @@ def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
     fk_pose = p2p.expression("pose_"+str(link_name), fk_link_pose, q)
 
     #    joint_pos_residual = (q - current_location).name("init_pos_res")
-    qd_0_con = (qd == cs.DM(robot.nq, 1)).name("stationary_qd")
+    qd_0_con = (qd == np.zeros((robot.nq, 1))).name("stationary_qd")
     # Add the initial joint position constraint
 
     p2p.add_initial_constraints( (q == current_location).name("init_pos_con"),
@@ -55,8 +56,8 @@ def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
     p2p.add_path_constraints((q <= robot.joint_ub)(lb = robot.joint_lb, name = "q_limits"),
                             (qd <= robot.joint_vel_ub)(lb = robot.joint_vel_lb, name = 'qd_limits'),
                             (qdd <= robot.joint_acc_ub)(lb = robot.joint_acc_lb, name = 'qdd_limits'), 
-                            Regularization(qdd, cs.DM(0.01)),
-                            Regularization(qd, cs.DM(0.1)))
+                            Regularization(qdd, 0.01),
+                            Regularization(qd, 0.1))
 
     # Pose error between the specified link and the desired link
     p2p.add_terminal_constraints(*ConstraintSE3(fk_pose, goal_pose, rot_tol),

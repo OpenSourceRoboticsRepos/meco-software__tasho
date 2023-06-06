@@ -10,7 +10,7 @@ def ConstraintSE3(expr, reference, rot_tol = cs.DM(1e-3)):
     ang_axis = task.expression("ax_ang", rotmat_to_axisangle2, error_rot)
     unnormalized_axis = task.expression("ax_times_ang", rotmat_to_axistimesangle, error_rot)
 
-    angle = ang_axis[0]
+    angle = ang_axis[0](name = "angle_error")
 
     con_trans = (reference[0:3,3] == expr[0:3,3])(name = expr._name + '_trans_con')
     # con_rot = (unnormalized_axis == cs.DM(3,1))(name = expr._name + '_rot_con')

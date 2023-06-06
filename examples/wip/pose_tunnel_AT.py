@@ -38,33 +38,35 @@ if case == 1:
     # q0 = np.random.random((7,1))
 
 
-tunnel_disembodiedEE, tunvars = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
-    
+tunnel_floating_EE, _ = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
+tunnel_floating_EE.write_task_graph("disembodied_tunnel")
+
 robot.set_joint_acceleration_limits(lb=-360*3.14159/180, ub=360*3.14159/180)
 ndof = robot.nq
 
 # # Using the template to create the P2P task
 robot.set_joint_acceleration_limits(lb = -cs.MX(360*3.14159/18), ub = cs.MX(360*3.14159/18))
-task_P2P, vars = P2P(robot, link_name, cs.DM(0.001))
+task_P2P, _ = P2P(robot, link_name, 0.001)
 
-task_P2P.write_task_graph("before_removal.svg")
+task_P2P.write_task_graph("before_removal", print_level=2)
+TaskModel.entity_accessible_by_name(task_P2P, tunnel_floating_EE)
 # Removing the goal pose of P2P because not relevant for tunnel-following
-task_P2P.remove_expression(vars[0])
-task_P2P.write_task_graph("after_removal.svg")
+task_P2P.remove_expression(task_P2P("EE_goal"))
+task_P2P.write_task_graph("after_removal", print_level=2)
 
 # Substituting the SE3_traj in tunnel-following with the fk_pose of the robot
-tunnel_task = TaskModel.compose("tunnel_following", tunnel_disembodiedEE, task_P2P)# .include_subtask(task_P2P)
+tunnel_task = TaskModel.compose("tunnel_following", tunnel_floating_EE, task_P2P)# .include_subtask(task_P2P)
 
 
-tunnel_task.write_task_graph("Composed tunnel task.svg")
+tunnel_task.write_task_graph("Composed tunnel task", print_level=2)
 
 # substitute the free SE(3) in SE3_tunnel with the robot end-effector pose
-tunnel_task.substitute_expression(tunvars[0], vars[4])
+tunnel_task.substitute_expression(tunnel_floating_EE("floating_EE"), task_P2P("pose_7"))
 
 # Including task_P2P within to create the tunnel-following tas
 tunnel_task.write_task_graph("after_sub.svg")
 
-tunnel_task.add_path_constraints((vars[3].T@vars[3]).objective())
+tunnel_task.add_path_constraints((task_P2P('qd').T@task_P2P('qd')).objective())
 
 
 # Uncomment the following line to generate the task graph
@@ -76,8 +78,8 @@ tunnel_task.add_path_constraints((vars[3].T@vars[3]).objective())
 horizon_steps = 30
 horizon_period = 5
 OCP_gen = OCPGenerator(tunnel_task, False, {"time_period": horizon_period, "horizon_steps":horizon_steps})
-q_ocp = vars[2]
-q0_ocp = vars[1]
+q_ocp = task_P2P('q')
+q0_ocp = task_P2P('q0')
 
 OCP_gen.set_initial(q_ocp, q0)
 OCP_gen.set_value(q0_ocp, q0)
@@ -88,23 +90,23 @@ OCP_gen.tc.set_ocp_solver(
 )
 OCP_gen.tc.solve_ocp()
 
-from rockit import external_method
-method = external_method('rockit_fatrop_plugin',N=30, intg='rk')
-OCP_gen.stages[0].method(method)
+# from rockit import external_method
+# method = external_method('rockit_fatrop_plugin',N=30, intg='rk')
+# OCP_gen.stages[0].method(method)
 
-OCP_gen.tc.solve_ocp()
-meth = OCP_gen.tc.stages[0]._method
-tc = OCP_gen.tc
-tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-# OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
+# OCP_gen.tc.solve_ocp()
+# meth = OCP_gen.tc.stages[0]._method
+# tc = OCP_gen.tc
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# # OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
 
-st = OCP_gen.stage_tasks[0]
+# st = OCP_gen.stage_tasks[0]
 # print(OCP_gen.tc.sol_sample(st.expressions['SE3_path_contouring'].x))
 t_grid, qsol = OCP_gen.sol_sample(q_ocp)
 # print(qsol)
-t_grid, q_dot_sol = OCP_gen.sol_sample(vars[3])
+t_grid, q_dot_sol = OCP_gen.sol_sample(task_P2P('qd'))
 
 
 if SIMULATE:

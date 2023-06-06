@@ -5,13 +5,14 @@ A simple point-to-point motion task
 from time import sleep
 from rockit import external_method
 from tasho.templates.P2P import P2P
+import tasho.TaskModel as TM
 from robotsmeco import Robot as rob
 from tasho.OCPGenerator import OCPGenerator
 import numpy as np
 import casadi as cs
 
 # Use the SIMULATE variable to enable simulation on PyBullet
-SIMULATE = False
+SIMULATE = True
 case = 2
 
 np.random.seed(1)
@@ -51,9 +52,11 @@ robot.set_joint_acceleration_limits(lb=cs.MX([-max_joint_acc]*robot.nq), ub=cs.M
 ndof = robot.nq
 
 # Using the template to create the P2P task
-task_P2P, vars = P2P(robot, link_name, cs.DM(1e-2))
+task_P2P, _ = P2P(robot, link_name, 1e-2)
 
-task_P2P.write_task_graph("after_sub.svg")
+TM.entity_accessible_by_name(task_P2P)
+
+task_P2P.write_task_graph("P2P_task_graph", print_level=2)
 
 # Adjusting the regularization for better convergence
 #reg_jacc = task_P2P.constraint_expressions['reg_qdd_'+robot.name].change_weight(0.1)
@@ -65,15 +68,16 @@ OCP_gen = OCPGenerator(task_P2P, False, {"time_period": horizon_period, "horizon
 import time
 time_data = []
 failed_times = 0
-# OCP_gen.set_value(vars[0], goal_pose)
+
+OCP_gen.set_value(task_P2P("EE_goal"), goal_pose)
 OCP_gen.tc.set_ocp_solver(
             "ipopt", 
             {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":2}}
         )
 for i in range(10):
     try:
-        OCP_gen.set_value(vars[1], q0)
-        OCP_gen.set_initial(vars[2], q0)
+        OCP_gen.set_value(task_P2P("q0"), q0)
+        OCP_gen.set_initial(task_P2P("q"), q0)
         # print(q0)
 
         #Use the HSL ma27 for faster solutions
@@ -89,9 +93,9 @@ for i in range(10):
     
 print(f"failed times = {failed_times}")
 print(f"time average = {sum(time_data)/(1000-failed_times)} and list = {time_data}")
-OCP_gen.tc.solve_ocp()
-OCP_gen.set_value(vars[1], q0)
-OCP_gen.set_initial(vars[2], q0)
+# OCP_gen.tc.solve_ocp()
+OCP_gen.set_value(task_P2P("q0"), q0)
+OCP_gen.set_initial(task_P2P("q"), q0)
 print(q0)
 
 #Use the HSL ma27 for faster solutions
@@ -114,8 +118,37 @@ OCP_gen.tc.solve_ocp()
 
 # OCP_gen.tc.stages[0]._method.solve()
 
-# t_grid, qsol = OCP_gen.sol_sample(vars[2])
-# t_grid, q_dot_sol = OCP_gen.sol_sample(vars[3])
+t_grid, qsol = OCP_gen.sol_sample(task_P2P("q"))
+t_grid, q_dot_sol = OCP_gen.sol_sample(task_P2P("qd"))
+
+# import a .mat file below
+# import scipy.io as sio
+# data = sio.loadmat('/home/ajay/qtraj7.mat')
+# if SIMULATE:
+#     # Visualization
+#     from tasho import WorldSimulator
+#     import pybullet as p
+
+#     obj = WorldSimulator.WorldSimulator()
+
+#     # Add robot to the world environment
+#     position = [0.0, 0.0, 0.0]
+#     orientation = [0.0, 0.0, 0.0, 1.0]
+#     robotID = obj.add_robot(position, orientation, robot.name)
+#     joint_indices = [0, 1, 2, 3, 4, 5, 6]
+
+#     obj.resetJointState(robotID, joint_indices, data['q_traj'][:, 0])
+#     # sleep(20)
+
+#     for i in range(2000):
+#         sleep(0.005)
+#         obj.resetJointState(
+#             robotID, joint_indices, data['q_traj'][:, i]
+#     )
+
+#     # sleep(0.001)
+#     obj.end_simulation()
+
 
 if SIMULATE:
     # Visualization
@@ -140,3 +173,4 @@ if SIMULATE:
 
     sleep(0.5)
     obj.end_simulation()
+

@@ -56,6 +56,13 @@ class Variable:
     def anon_var(cls):
 
         return cls("anon")
+    
+    def __call__(self, *args, **kwargs):
+
+        if "name" in kwargs:
+            self._name = kwargs["name"]
+
+        return self
 
     def record_operation(self, *args):
         
@@ -84,7 +91,7 @@ class Variable:
         """
 
         
-        if type(e2) == cs.DM or type(e2) == cs.MX or type(e2) == np.ndarray:
+        if type(e2) == cs.DM or type(e2) == cs.MX or type(e2) == np.ndarray or type(e2) == float:
                 e2 = self._task.magic_number("anon", value = e2)
 
         return e2

@@ -18,6 +18,7 @@ class Task:
         self._expressions = {}
         self._parents = {}
         self._children = {}
+        self._expression_names = {} # required only when interested in accessing expressions by name.
 
         self._states = {} #for state variables, stores an expression for either continuous-time or a discrete-time dynamics
         self._controls = {}
@@ -36,6 +37,16 @@ class Task:
         self._constraints = {'initial':set(), 'path':set(), 'terminal':set()}
         self._monitors = {}
         self._logger = logging.getLogger(f"Task_[{str(self._uid)}] {self._name}")
+
+    # TODO: Find a better name for this functionality
+    def __call__(self, entity_name):
+
+        assert isinstance(entity_name, str), "the entity name must be of string type"
+
+        if entity_name in self._expression_names:
+            return self._expression_names[entity_name]
+        else:
+            raise Exception(f"Entity named {entity_name} not found in task {self._name}. Try (re)-running entity_accessible_by_name() for this task.")
 
 
     def _add_new_variable_to_task(self, var):
@@ -537,6 +548,23 @@ class Task:
     @property
     def constraint_expressions(self):
         return self._constraint_expressions
+
+def entity_accessible_by_name(*args):
+
+    for arg in args:
+        assert isinstance(arg, Task), "One of the provided arguments is not a task object"
+        arg._expression_names = {}
+        for _, entity in arg._expressions.items():
+            if entity._name not in arg._expression_names:
+                arg._expression_names[entity._name] = entity
+            else:
+                counter = 1
+                while True:
+                    if entity._name + str(counter) in arg._expression_names:
+                        counter += 1
+                    else:
+                        arg._expression_names[entity._name + str(counter)] = entity
+                        break
 
 
 def compose(name, *args):
