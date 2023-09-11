@@ -1,6 +1,7 @@
 # library for several simple geometric operations
 import casadi as cs
-
+from copy import deepcopy
+import numpy as np
 
 def inv_T_matrix(T):
 
@@ -9,6 +10,36 @@ def inv_T_matrix(T):
     ).T
 
     return T_inv
+
+def  quat_to_rot( q ):
+
+    q = q / cs.sqrt(cs.sumsqr(q))
+
+    q0s = q[0]*q[0]
+    q1s = q[1]*q[1]
+    q2s = q[2]*q[2]
+    q3s = q[3]*q[3]
+    q01 = q[0]*q[1]
+    q02 = q[0]*q[2]
+    q03 = q[0]*q[3]
+    q12 = q[1]*q[2]
+    q13 = q[3]*q[1]
+    q23 = q[2]*q[3]
+
+    E = 2 * cs.vertcat(
+            cs.horzcat(q0s+q1s-0.5, q12 + q03,   q13 - q02),
+    	    cs.horzcat(q12 - q03,   q0s+q2s-0.5, q23 + q01),
+    	    cs.horzcat(q13 + q02,   q23 - q01,   q0s+q3s-0.5)
+    )
+
+    return E
+
+def pose_from_rot_trans(rot, trans):
+
+    P = cs.vertcat(cs.horzcat(rot, trans),
+                    cs.hcat([0, 0, 0, 1]))
+    
+    return P
 
 
 def cross_vec2mat(v, format="MX"):
@@ -93,3 +124,26 @@ def rotate_z(theta):
                     cs.horzcat(cs.sin(theta), cs.cos(theta)) )
 
     return R
+
+def get_random_quat():
+
+    random_quat = np.random.random((4,1))
+    random_quat /= np.sqrt(random_quat.T.dot(random_quat))
+
+    return random_quat
+
+def get_random_rotmat():
+
+    return quat_to_rot(get_random_quat())
+
+
+def get_random_pose():
+
+
+    rot_mat = get_random_rotmat()
+    random_pos = np.random.random((3,1))
+
+    pos = cs.horzcat(cs.DM(rot_mat), cs.DM(random_pos))
+    pos = cs.vertcat(pos, cs.DM([0, 0, 0, 1]).T)
+
+    return pos

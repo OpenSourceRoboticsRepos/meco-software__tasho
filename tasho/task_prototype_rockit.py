@@ -134,7 +134,7 @@ class task_context:
         :type shape: tuple of int.
 
         """
-
+        
         ocp = self.stages[stage]
 
         if type == "state":
@@ -188,8 +188,8 @@ class task_context:
         :type warm_start: Int
         """
         ocp = self.stages[stage]
-        if name in self.states:
-            raise Exception("The state of the name " + name + " is already declared.")
+        # if name in self.states:
+            # raise Exception("The state of the name " + name + " is already declared.")
         state = ocp.state(shape[0], shape[1])  # creating state
         self.states[name] = [state, stage]  # adding the symbolic variable to list of states
         self.tc_dict["states"][name] = {}  # recording state in the task context dict
@@ -221,10 +221,10 @@ class task_context:
 
         """
         ocp = self.stages[stage]
-        if name in self.parameters:
-            raise Exception(
-                "The parameter of the name " + name + " is already declared."
-            )
+        # if name in self.parameters:
+        #     raise Exception(
+        #         "The parameter of the name " + name + " is already declared."
+        #     )
 
         if grid == None:
             parameter = ocp.parameter(shape[0], shape[1])
@@ -277,10 +277,10 @@ class task_context:
 
         """
         ocp = self.stages[stage]
-        if name in self.controls:
-            raise Exception(
-                "The parameter of the name " + name + " is already declared."
-            )
+        # if name in self.controls:
+        #     raise Exception(
+        #         "The parameter of the name " + name + " is already declared."
+        #     )
         control = ocp.control(shape[0], shape[1])
         self.controls[name] = [control, stage]
         self.tc_dict["controls"][name] = {}

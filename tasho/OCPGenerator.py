@@ -41,10 +41,12 @@ class OCPGenerator:
         curr_stage_task = self.stage_tasks[-1]
 
         
-        for var in task.variables:
+        for var in task._states:
             # Add continuity constraint to all states with same uid across consecutive tasks
-            if task.variables[var].type == 'state' and task.variables[var] not in exclude_continuity and prev_stage_task:
-                self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task.variables[var].x) == stage.at_t0(curr_stage_task.variables[var].x))
+            if var in prev_stage_task._states:
+                self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task._expressions[var].value) == stage.at_t0(curr_stage_task._expressions[var].value))
+            # if task.variables[var].type == 'state' and task.variables[var] not in exclude_continuity and prev_stage_task:
+            #     self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task.variables[var].x) == stage.at_t0(curr_stage_task.variables[var].x))
 
         # Add continuity constraints on variable pairs in include continuity, but they must have different uids
         for var_pair in include_continuity:

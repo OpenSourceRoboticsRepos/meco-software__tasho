@@ -1,10 +1,9 @@
 import tasho.TaskModel as TM
-import casadi as cs
 import numpy as np
 from tasho.templates.ConstraintSE3 import ConstraintSE3
 from tasho.templates.Regularization import Regularization
 
-def P2P(robot, link_name, rot_tol = cs.DM(1e-3)):
+def P2P(robot, link_name, rot_tol = 1e-3):
 
     """
     Abstract task that returns a jointspace point-to-point motion task object.

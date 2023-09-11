@@ -1,7 +1,4 @@
 from tasho.ConstraintExpression import ConstraintExpression
-from tasho.Expression import Expression
-from tasho.Variable import Variable
-import casadi as cs
 
 def BoxConstraint(expression, lb, ub, name = None):
 

@@ -3,7 +3,6 @@ A simple point-to-point motion task
 """
 
 from time import sleep
-from rockit import external_method
 from tasho.templates.P2P import P2P
 import tasho.TaskModel as TM
 from robotsmeco import Robot as rob

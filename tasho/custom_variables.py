@@ -207,6 +207,7 @@ def create_and_record_constraint(*args):
     return e3
 
 def vertcat(*args):
+    # TODO: not the right place send this evaluation to OCPGenerator.
 
     assert all([isinstance(arg, Ndarray) for arg in args])
     e = type(args[0]).anon_var()
@@ -215,6 +216,19 @@ def vertcat(*args):
         return cs.vertcat(*inps)
     e._task = args[0]._task
     e._custom_expr(vertcat_fun, *args)
+
+    return e
+
+def horzcat(*args):
+    # TODO: not the right place send this evaluation to OCPGenerator.
+
+    assert all([isinstance(arg, Ndarray) for arg in args])
+    e = type(args[0]).anon_var()
+    import casadi as cs
+    def horzcat_fun(*inps):
+        return cs.horzcat(*inps)
+    e._task = args[0]._task
+    e._custom_expr(horzcat_fun, *args)
 
     return e
     

@@ -335,14 +335,10 @@ class Task:
     def _remove_x_constraint(self, x, *args):
 
         for arg in args:
-            if isinstance(arg, str): 
-                arg = self.constraint_expressions[arg]
-            else:
-                assert isinstance(arg, ConstraintExpression), "All arguments must be constraint expressions."
-                assert (x, arg.uid) in self._constraints, "Attempting to remove a constraint not present."
+            assert isinstance(arg, ConstraintExpression)
+            assert arg.uid in self._constraints[x], "Attempting to remove a constraint not present."
 
-            self._constraints.pop((x, arg.uid))
-            self._remove_from_graph((x, arg.uid))          
+            self._constraints[x].remove(arg.uid)       
 
     def include_subtask(self, task2):
 

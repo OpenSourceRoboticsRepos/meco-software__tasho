@@ -39,7 +39,7 @@ if case == 1:
 
 
 tunnel_floating_EE, _ = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
-tunnel_floating_EE.write_task_graph("disembodied_tunnel")
+tunnel_floating_EE.write_task_graph("disembodied_tunnel", print_level=2)
 
 robot.set_joint_acceleration_limits(lb=-360*3.14159/180, ub=360*3.14159/180)
 ndof = robot.nq
