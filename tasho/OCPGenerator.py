@@ -258,12 +258,12 @@ class OCPGenerator:
         time_grid_output = time_grid_states[0]
         for i in range(1,len(self.stages)):
             tf_previous_stage = time_grid_output[-1]
+            # print(tf_previous_stage)
             # time_grid_minus_first_point = time_grid_states[i][1:]
             time_grid_minus_first_point = time_grid_states[i]
             time_grid = tf_previous_stage * cs.DM.ones(time_grid_minus_first_point.shape[0], 1) + time_grid_minus_first_point
             time_grid_output = cs.vertcat(time_grid_output, time_grid)
 
-            
         outputs.append(cs.hcat([time_grid_output]))
         output_names.append('time_grid')
 
