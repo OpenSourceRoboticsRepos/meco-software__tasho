@@ -47,19 +47,19 @@ OCP_gen = OCPGenerator(hello_task, False, {"time_period": 10, "horizon_steps":10
 
 OCP_gen.tc.solve_ocp()
 
-from rockit import external_method
-method = external_method('rockit_fatrop_plugin',N=10, intg='rk')
-OCP_gen.stages[0].method(method)
+# from rockit import external_method
+# method = external_method('rockit_fatrop_plugin',N=10, intg='rk')
+# OCP_gen.stages[0].method(method)
 
-OCP_gen.tc.solve_ocp()
-OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
+# OCP_gen.tc.solve_ocp()
+# OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
 
-# Uncomment the following line to generate the task graph - before the substitution
-hello_task.remove_expression(x0)
-hello_task.remove_expression(x1)
+# # Uncomment the following line to generate the task graph - before the substitution
+# hello_task.remove_expression(x0)
+# hello_task.remove_expression(x1)
 
-hello_task.write_task_graph("before_sub.svg")
-hello_task._record_children()
+# hello_task.write_task_graph("before_sub.svg")
+# hello_task._record_children()
 
 
 # # change the variable x and verify that the expressions dependant also change

@@ -31,8 +31,10 @@ class Task:
 
         # Assign time properly, either a parameter or a variable. If Variable, automatically choose free-time.
         # If parameter or magic number, choose fixed-time during Rockit transcription.
-        self.t_start = 0.0
-        self.t_end = 5.0
+        self.T0 = self.magic_number("t_start", value = 0.0)
+        self.Tf = self.magic_number("t_end", value = 5.0)
+        self.t = self.magic_number('stage_time', value = 5.0) # placeholder variable that should be parsed as time for specifying time-varying OCPs.
+        self.t._task = self
 
         self._constraints = {'initial':set(), 'path':set(), 'terminal':set()}
         self._monitors = {}

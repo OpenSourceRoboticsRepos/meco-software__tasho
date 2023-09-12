@@ -81,14 +81,16 @@ class OCPGenerator:
 
        
         # Create rockit expressions
+        ocp = self.stages[stage_number]
         evaluated_expressions = set() #keep track of all expressions evaluated
         task = self.stage_tasks[stage_number]
+        task.t.value = ocp.t
+        evaluated_expressions.add(task.t._uid)
         for var in task._expressions:
             if var not in evaluated_expressions:
                 self._evaluate_expressions(task._expressions[var], task, evaluated_expressions, stage_number)               
         
         # Add the constraints and objectives to the Rockit OCP stage
-        ocp = self.stages[stage_number]
         for con_uid in task._constraints['initial']:
             cons = task._expressions[con_uid]
             for con in cons.value['cons']:

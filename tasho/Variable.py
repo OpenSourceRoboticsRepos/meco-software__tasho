@@ -105,8 +105,8 @@ class Variable:
 
         for arg in args:
             self.convert_to_magic_number(arg)
-
-        self.record_operation(*args)
+        if len(args) > 0:
+            self.record_operation(*args)
         self._custom_fun = fun
         self.eval = self._eval_custom_expr
 
