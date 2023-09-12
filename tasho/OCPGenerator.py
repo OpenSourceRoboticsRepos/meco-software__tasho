@@ -194,19 +194,6 @@ class OCPGenerator:
             output_names.append(task._expressions[s]._name)
 
         ## Save all controls
-        # for s in self.stage_tasks[0]._controls.keys():
-        #     controls_stages = []
-        #     for i in range(len(self.stages)):
-        #         task = self.stage_tasks[i]
-        #         stage = self.stages[i]
-        #         controls = stage.sample(task._expressions[s].value, grid)[1][:-1]
-        #         controls_except_last_step = []
-        #         for j in range(controls.shape[1]):
-        #             controls_except_last_step.append(controls[j])
-        #         controls_stages.append(cs.hcat(controls_except_last_step))
-        #     inputs.append(cs.hcat(controls_stages))
-        #     input_names.append(task._expressions[s]._name)
-
         for s in self.stage_tasks[0]._controls.keys():
             controls_stages = []
             for i in range(len(self.stages)):
