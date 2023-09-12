@@ -111,14 +111,14 @@ class WorldSimulator:
                 )
             elif robot_name == "iiwa7":
                 robotID = p.loadURDF(package_path + 
-                    "robots/KUKA/iiwa7/model.urdf",
+                    "/robots/KUKA/iiwa7/model.urdf",
                     position,
                     orientation,
                     useFixedBase=fixedBase,
                 )
             elif robot_name == "kr60":
                 robotID = p.loadURDF(package_path + 
-                    "robots/KUKA/kr60/kr60_description/kr60ha.urdf",
+                    "/robots/KUKA/kr60/kr60_description/kr60ha.urdf",
                     position,
                     orientation,
                     useFixedBase=fixedBase,
