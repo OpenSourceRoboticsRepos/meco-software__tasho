@@ -32,6 +32,7 @@ setuptools.setup(
         'pydot',
         'robotsmeco @ git+https://gitlab.kuleuven.be/meco-software/robot-models-meco.git@main',
         'pybullet',
+        'dill',
     ],
     classifiers=[
         "Development Status :: 1 - Planning",
