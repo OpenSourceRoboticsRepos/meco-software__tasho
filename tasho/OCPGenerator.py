@@ -181,13 +181,24 @@ class OCPGenerator:
         outputs = []
         output_names = []
 
+        time_grid_states = []
+
         ## Save all states
         for s in self.stage_tasks[0]._states.keys():
             state_stages = []
             for i in range(len(self.stages)):
                 task = self.stage_tasks[i]
                 stage = self.stages[i]
-                state_stages.append(stage.sample(task._expressions[s].value, grid)[1])
+                time_grid, states = stage.sample(task._expressions[s].value, grid)
+                # states_split = cs.horzsplit(states)
+                # # if i == 0:
+                # #     state_stages += states_split
+                # # else:
+                # #     states = states[1:]   
+                # state_stages += states_split if i == 0 else states_split[1:]      
+                state_stages.append(states)
+                if len(time_grid_states) < len(self.stages):
+                    time_grid_states.append(time_grid)
             inputs.append(cs.hcat(state_stages))
             input_names.append(task._expressions[s]._name)
             outputs.append(cs.hcat(state_stages))
@@ -230,12 +241,31 @@ class OCPGenerator:
                 
                 # Check that the parameter exists in this stage
                 if s in task._expressions:
-                    print(task._expressions[s].value)
+                    # print(task._expressions[s].value)
                     parameters_stages = [stage.value(task._expressions[s].value)]
                     inputs.append(cs.hcat(parameters_stages))
                     input_names.append(task._expressions[s]._name+"_"+str(i))
 
         output_names = [name+'_out' for name in output_names]
+
+        # time_grid_output = [time_grid_states[0]]
+        # for i in range(1,len(self.stages)):
+        #     # print(f"tf of stage_{i} = {time_grid_output[i-1][-1]}")
+        #     time_grid_output.append(time_grid_states[i][1:]+time_grid_output[i-1][-1])
+        # outputs += time_grid_output
+        # output_names += ['time_grid'+str(i) for i in range(len(self.stages))]
+
+        time_grid_output = time_grid_states[0]
+        for i in range(1,len(self.stages)):
+            tf_previous_stage = time_grid_output[-1]
+            # time_grid_minus_first_point = time_grid_states[i][1:]
+            time_grid_minus_first_point = time_grid_states[i]
+            time_grid = tf_previous_stage * cs.DM.ones(time_grid_minus_first_point.shape[0], 1) + time_grid_minus_first_point
+            time_grid_output = cs.vertcat(time_grid_output, time_grid)
+
+            
+        outputs.append(cs.hcat([time_grid_output]))
+        output_names.append('time_grid')
 
         ## Create OCP function
         self.ocpfun = self.ocp.to_function("sdf", inputs, outputs, input_names, output_names)
