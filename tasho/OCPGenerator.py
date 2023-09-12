@@ -28,6 +28,7 @@ class OCPGenerator:
         self._generate_task_ocp(0)
         self.stages[0].method(MultipleShooting(N=discretization_settings["horizon_steps"], M=1, intg='rk'))
 
+        self.ocpfun = None
 
     def append_task(self, task : TaskModel.Task, FreeTime, discretization_settings, exclude_continuity = [], include_continuity = [], generic_inter_stage_constraints = []):
 
@@ -177,6 +178,10 @@ class OCPGenerator:
         import casadi as cs
         inputs = []
         input_names = []
+        outputs = []
+        output_names = []
+
+        ## Save all states
         for s in self.stage_tasks[0]._states.keys():
             state_stages = []
             for i in range(len(self.stages)):
@@ -185,21 +190,67 @@ class OCPGenerator:
                 state_stages.append(stage.sample(task._expressions[s].value, grid)[1])
             inputs.append(cs.hcat(state_stages))
             input_names.append(task._expressions[s]._name)
-            
-        #save all states
+            outputs.append(cs.hcat(state_stages))
+            output_names.append(task._expressions[s]._name)
+
+        ## Save all controls
+        # for s in self.stage_tasks[0]._controls.keys():
+        #     controls_stages = []
+        #     for i in range(len(self.stages)):
+        #         task = self.stage_tasks[i]
+        #         stage = self.stages[i]
+        #         controls = stage.sample(task._expressions[s].value, grid)[1][:-1]
+        #         controls_except_last_step = []
+        #         for j in range(controls.shape[1]):
+        #             controls_except_last_step.append(controls[j])
+        #         controls_stages.append(cs.hcat(controls_except_last_step))
+        #     inputs.append(cs.hcat(controls_stages))
+        #     input_names.append(task._expressions[s]._name)
+
         for s in self.stage_tasks[0]._controls.keys():
             controls_stages = []
             for i in range(len(self.stages)):
                 task = self.stage_tasks[i]
                 stage = self.stages[i]
-                controls = stage.sample(task._expressions[s].value, grid)[1][0:-1]
-                controls_except_last_step = []
-                for j in range(controls.shape[1]):
-                    controls_except_last_step.append(controls[j])
-                controls_stages.append(cs.hcat(controls_except_last_step))
+                controls_stages.append(stage.sample(task._expressions[s].value, grid="control-")[1])
             inputs.append(cs.hcat(controls_stages))
             input_names.append(task._expressions[s]._name)
+            outputs.append(cs.hcat(controls_stages))
+            output_names.append(task._expressions[s]._name)
 
-            
-        fun = self.ocp.to_function("sdf", inputs, inputs, input_names, input_names)
-        a = 1
+        ## Save all variables
+        for s in self.stage_tasks[0]._variables.keys():
+            variables_stages = []
+            for i in range(len(self.stages)):
+                task = self.stage_tasks[i]
+                stage = self.stages[i]
+                variables_stages.append(stage.sample(task._variables[s].value, grid)[1])
+            inputs.append(cs.hcat(variables_stages))
+            input_names.append(task._variables[s]._name)
+            outputs.append(cs.hcat(variables_stages))
+            output_names.append(task._variables[s]._name)
+
+        # print(self.stage_tasks[0]._parameters)
+        # print(self.stage_tasks[1]._parameters)
+        # print(self.stage_tasks[2]._parameters)
+
+        ## Save all parameters
+        for s in self.stage_tasks[0]._parameters.keys():
+            # parameters_stages = []
+            for i in range(len(self.stages)):
+                task = self.stage_tasks[i]
+                stage = self.stages[i]
+                
+                # Check that the parameter exists in this stage
+                if s in task._expressions:
+                    print(task._expressions[s].value)
+                    parameters_stages = [stage.value(task._expressions[s].value)]
+                    inputs.append(cs.hcat(parameters_stages))
+                    input_names.append(task._expressions[s]._name+"_"+str(i))
+
+        output_names = [name+'_out' for name in output_names]
+
+        ## Create OCP function
+        self.ocpfun = self.ocp.to_function("sdf", inputs, outputs, input_names, output_names)
+        
+
