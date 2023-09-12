@@ -47,6 +47,8 @@ OCP_gen = OCPGenerator(hello_task, False, {"time_period": 10, "horizon_steps":10
 
 OCP_gen.ocp.solve()
 
+OCP_gen.serializer()
+
 # from rockit import external_method
 # method = external_method('rockit_fatrop_plugin',N=10, intg='rk')
 # OCP_gen.stages[0].method(method)

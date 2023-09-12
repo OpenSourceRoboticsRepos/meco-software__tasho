@@ -84,11 +84,11 @@ q0_ocp = task_P2P('q0')
 OCP_gen.set_initial(q_ocp, q0)
 OCP_gen.set_value(q0_ocp, q0)
 
-OCP_gen.tc.set_ocp_solver(
-    "ipopt", 
-    {"ipopt":{"linear_solver":"ma27"}} 
-)
-OCP_gen.tc.solve_ocp()
+# OCP_gen.tc.set_ocp_solver(
+#     "ipopt", 
+#     {"ipopt":{"linear_solver":"ma27"}} 
+# )
+OCP_gen.solve()
 
 # from rockit import external_method
 # method = external_method('rockit_fatrop_plugin',N=30, intg='rk')

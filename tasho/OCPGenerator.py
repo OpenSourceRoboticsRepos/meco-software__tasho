@@ -172,3 +172,34 @@ class OCPGenerator:
             expr.value = ocp.parameter(*expr.shape)
 
         exprs_evaluated.add(expr.uid)
+
+    def serializer(self, grid='control'):
+        import casadi as cs
+        inputs = []
+        input_names = []
+        for s in self.stage_tasks[0]._states.keys():
+            state_stages = []
+            for i in range(len(self.stages)):
+                task = self.stage_tasks[i]
+                stage = self.stages[i]
+                state_stages.append(stage.sample(task._expressions[s].value, grid)[1])
+            inputs.append(cs.hcat(state_stages))
+            input_names.append(task._expressions[s]._name)
+            
+        #save all states
+        for s in self.stage_tasks[0]._controls.keys():
+            controls_stages = []
+            for i in range(len(self.stages)):
+                task = self.stage_tasks[i]
+                stage = self.stages[i]
+                controls = stage.sample(task._expressions[s].value, grid)[1][0:-1]
+                controls_except_last_step = []
+                for j in range(controls.shape[1]):
+                    controls_except_last_step.append(controls[j])
+                controls_stages.append(cs.hcat(controls_except_last_step))
+            inputs.append(cs.hcat(controls_stages))
+            input_names.append(task._expressions[s]._name)
+
+            
+        fun = self.ocp.to_function("sdf", inputs, inputs, input_names, input_names)
+        a = 1
