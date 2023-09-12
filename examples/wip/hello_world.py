@@ -45,7 +45,7 @@ hello_task = tasho.TaskModel.load("hello_task.pickle")
 
 OCP_gen = OCPGenerator(hello_task, False, {"time_period": 10, "horizon_steps":10})
 
-OCP_gen.tc.solve_ocp()
+OCP_gen.ocp.solve()
 
 # from rockit import external_method
 # method = external_method('rockit_fatrop_plugin',N=10, intg='rk')

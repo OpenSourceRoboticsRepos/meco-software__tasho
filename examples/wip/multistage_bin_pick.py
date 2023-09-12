@@ -51,16 +51,16 @@ if __name__ == "__main__":
     # appending a second P2P task
     task_P2P.write_task_graph("task_p2p")
     task_P2P.remove_terminal_constraints(task_P2P("stationary_qd"))
-    OCP_gen = OCPGenerator(task_P2P, True, {"time_period": horizon_period, "horizon_steps":horizon_steps})
+    OCP_gen = OCPGenerator(task_P2P, False, {"time_period": horizon_period, "horizon_steps":horizon_steps})
     task_P2P.write_task_graph("task_p2p")
     task_P2P_2.remove_expression(task_P2P("q0"))
     task_P2P_2.remove_initial_constraints(task_P2P("stationary_qd"))
     task_P2P_2.write_task_graph("task_p2p_2")
-    OCP_gen.append_task(task_P2P_2, True, {'horizon_steps':horizon_steps})
+    OCP_gen.append_task(task_P2P_2, False, {'horizon_steps':horizon_steps})
 
-    OCP_gen.tc.minimize_time(10, stage = 0)
+    # OCP_gen.tc.minimize_time(10, stage = 0)
     # grasp_pose_param = OCP_gen.stage_tasks[1].variables['goal_pose_' + robot.name].x
-    OCP_gen.tc.minimize_time(10, stage = 1)
+    # OCP_gen.tc.minimize_time(10, stage = 1)
     q0_start = cs.DM([2.50629, -1.44967, 1.16099, -1.28212, -1.57079, 0.149749])
     q0_start = cs.DM([ 0.75344323, -1.54459264,  1.62690395, -1.65452156, -1.57079783,
          0.75341428])
@@ -79,12 +79,12 @@ if __name__ == "__main__":
     OCP_gen.set_value(task_P2P("EE_goal"), goal_pregrasp)
     OCP_gen.set_value(task_P2P("EE_goal"), goal_grasp, stage = 1)
 
-    OCP_gen.tc.set_ocp_solver(
-        "ipopt", 
-        {"ipopt":{"linear_solver":"ma27"}}
-    )
+    # OCP_gen.tc.set_ocp_solver(
+    #     "ipopt", 
+    #     {"ipopt":{"linear_solver":"ma27"}}
+    # )
 
-    OCP_gen.tc.solve_ocp()
+    OCP_gen.solve()
 
     t_grid, qsol = OCP_gen.sol_sample(task_P2P("q"))
     _, q_dot_sol = OCP_gen.sol_sample(task_P2P("qd"))

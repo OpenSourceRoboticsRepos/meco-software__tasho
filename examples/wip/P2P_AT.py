@@ -69,7 +69,7 @@ time_data = []
 failed_times = 0
 
 OCP_gen.set_value(task_P2P("EE_goal"), goal_pose)
-OCP_gen.tc.set_ocp_solver(
+OCP_gen.ocp.solver(
             "ipopt", 
             {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":2}}
         )
@@ -82,7 +82,7 @@ for i in range(10):
         #Use the HSL ma27 for faster solutions
         
         tic = time.time()
-        OCP_gen.tc.solve_ocp()
+        OCP_gen.ocp.solve()
         time_data.append(time.time() - tic)
     except:
         print("\n\n\n\nFailed. \n\n\n\n")
@@ -98,11 +98,11 @@ OCP_gen.set_initial(task_P2P("q"), q0)
 print(q0)
 
 #Use the HSL ma27 for faster solutions
-OCP_gen.tc.set_ocp_solver(
-    "ipopt", 
-    {"ipopt":{"linear_solver":"ma27"}}
-)
-OCP_gen.tc.solve_ocp()
+# OCP_gen.tc.set_ocp_solver(
+#     "ipopt", 
+#     {"ipopt":{"linear_solver":"ma27"}}
+# )
+sol = OCP_gen.solve()
 
 # method = external_method('rockit_fatrop_plugin',N=20, intg='rk')
 # OCP_gen.stages[0].method(method)

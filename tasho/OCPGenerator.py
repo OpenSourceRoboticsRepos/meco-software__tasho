@@ -1,6 +1,7 @@
 # from ast import Expr
 # from asyncio import current_task
 from tasho import TaskModel, task_prototype_rockit as tp
+from rockit import Ocp, MultipleShooting
 import copy
 import logging
 
@@ -14,15 +15,18 @@ class OCPGenerator:
         """
 
         self._solver_settings = {}
-        if FreeTime:
-            self.tc = tp.task_context(horizon_steps=discretization_settings["horizon_steps"])
-        else:
-            self.tc = tp.task_context(time = discretization_settings["time_period"], horizon_steps=discretization_settings["horizon_steps"])
+        # if FreeTime:
+        #     self.tc = tp.task_context(horizon_steps=discretization_settings["horizon_steps"])
+        # else:
+        #     self.tc = tp.task_context(time = discretization_settings["time_period"], horizon_steps=discretization_settings["horizon_steps"])
         
-        self.stages = [self.tc.stages[0]]
+        ocp = Ocp()
+        ocp.solver("ipopt")
+        self.ocp = ocp
+        self.stages = [ocp.stage(t0=task.T0.value, T=task.Tf.value)] # no freetime for now
         self.stage_tasks = [copy.deepcopy(task)]
         self._generate_task_ocp(0)
-
+        self.stages[0].method(MultipleShooting(N=discretization_settings["horizon_steps"], M=1, intg='rk'))
 
 
     def append_task(self, task : TaskModel.Task, FreeTime, discretization_settings, exclude_continuity = [], include_continuity = [], generic_inter_stage_constraints = []):
@@ -30,10 +34,11 @@ class OCPGenerator:
         if FreeTime:
             stage = self.tc.create_stage(horizon_steps=discretization_settings["horizon_steps"])
         else:
-            stage = self.tc.create_stage(time = discretization_settings["time_period"], horizon_steps=discretization_settings["horizon_steps"])
+            stage = self.ocp.stage(t0=task.T0.value, T=task.Tf.value)
         self.stages.append(stage)
         self.stage_tasks.append(copy.deepcopy(task))
         self._generate_task_ocp(len(self.stages) - 1)
+        stage.method(MultipleShooting(N=discretization_settings["horizon_steps"], M=1, intg='rk'))
 
         # adding continuity and inter-stage constraints
         prev_stage = self.stages[-2]
@@ -44,7 +49,7 @@ class OCPGenerator:
         for var in task._states:
             # Add continuity constraint to all states with same uid across consecutive tasks
             if var in prev_stage_task._states:
-                self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task._expressions[var].value) == stage.at_t0(curr_stage_task._expressions[var].value))
+                self.ocp.subject_to(prev_stage.at_tf(prev_stage_task._expressions[var].value) == stage.at_t0(curr_stage_task._expressions[var].value))
             # if task.variables[var].type == 'state' and task.variables[var] not in exclude_continuity and prev_stage_task:
             #     self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task.variables[var].x) == stage.at_t0(curr_stage_task.variables[var].x))
 
@@ -54,7 +59,7 @@ class OCPGenerator:
                 logging.warning(f"Continuity constraint added by default for {var_pair[1].uid} and {var_pair[0].uid}, so not adding again")
             else:
                 # adding the continuity constraint on the new variables
-                self.tc.ocp.subject_to(prev_stage.at_tf(prev_stage_task.variables[var_pair[0]].x) == stage.at_t0(curr_stage_task[var_pair[1]].x))
+                self.ocp.subject_to(prev_stage.at_tf(prev_stage_task.variables[var_pair[0]].x) == stage.at_t0(curr_stage_task[var_pair[1]].x))
 
         # Add generic inter-stage constraint
         # TODO: missing support for inter-stage constraint on expressions also, but do not see a big need.
@@ -67,13 +72,13 @@ class OCPGenerator:
 
             expr = con[0](*lambda_args)
             if con[3] is not None:
-                self.tc.ocp.subject_to(expr == con[3])
+                self.ocp.subject_to(expr == con[3])
             elif con[4] is not None and con[5] is None:
-                self.tc.ocp.subject_to(expr >= con[4])
+                self.ocp.subject_to(expr >= con[4])
             elif con[4] is None and con[5] is not None:
-                self.tc.ocp.subject_to(expr <= con[5])
+                self.ocp.subject_to(expr <= con[5])
             elif con[4] is not None and con[5] is not None:
-                self.tc.ocp.subject_to(con[4] <= (expr <= con[5]))
+                self.ocp.subject_to(con[4] <= (expr <= con[5]))
             
         return stage
 
@@ -132,14 +137,16 @@ class OCPGenerator:
         task = self.stage_tasks[stage]
         ocp.set_initial(task._expressions[expr.uid].value, value)
 
-    def sol_sample(self, expr, stage = 0):
+    def sol_sample(self, expr, stage = 0, grid='control'):
 
         task = self.stage_tasks[stage]
-
-        t_grid, expr_sol = self.tc.sol_sample(task._expressions[expr.uid].value, stage = stage)
-
+        t_grid, expr_sol = self.sol(self.stages[stage]).sample(task._expressions[expr.uid].value, grid)
         return t_grid, expr_sol
         
+    def solve(self):
+
+        self.sol = self.ocp.solve()
+        return self.sol
 
 
     def _evaluate_expressions(self, expr : Ndarray, task:TaskModel.Task, exprs_evaluated, stage_num):
@@ -156,12 +163,12 @@ class OCPGenerator:
                 parent_list.append(None)
         
         expr.eval(*parent_list)
+        ocp = self.stages[stage_num]
         if expr.uid in task._controls:
-            expr.value = self.tc.create_control(str(expr.uid), expr.shape, stage = stage_num)
+            expr.value = ocp.control(*expr.shape)
         elif expr.uid in task._states:
-            expr.value = self.tc.create_state(str(expr.uid), expr.shape, 
-            init_parameter=False, stage = stage_num, warm_start=1)
+            expr.value = ocp.state(*expr.shape)
         elif expr.uid in task._parameters:
-            expr.value = self.tc.create_parameter(str(expr.uid), expr.shape, stage = stage_num)
+            expr.value = ocp.parameter(*expr.shape)
 
         exprs_evaluated.add(expr.uid)
