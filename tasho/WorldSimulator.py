@@ -95,7 +95,7 @@ class WorldSimulator:
     ):
         package_path = robotsmeco.__path__[0]
         if robot_name != None:
-            if robot_name == "yumi":
+            if robot_name == "yumi" or robot_name == "yumi_left":
                 robotID = p.loadURDF(package_path + 
                     "/robots/ABB/yumi/yumi.urdf",
                     position,
