@@ -1,7 +1,7 @@
 # from ast import Expr
 # from asyncio import current_task
 from tasho import TaskModel, task_prototype_rockit as tp
-from rockit import Ocp, MultipleShooting
+from rockit import Ocp, MultipleShooting, FreeTime
 import copy
 import logging
 
@@ -9,7 +9,7 @@ from tasho.custom_variables import Ndarray
 
 class OCPGenerator:
 
-    def __init__(self, task, FreeTime = False, discretization_settings = None):
+    def __init__(self, task, Free_Time = False, discretization_settings = None):
         """ 
         A constructor for the OCP generator object.   
         """
@@ -21,21 +21,33 @@ class OCPGenerator:
         #     self.tc = tp.task_context(time = discretization_settings["time_period"], horizon_steps=discretization_settings["horizon_steps"])
         
         ocp = Ocp()
-        ocp.solver("ipopt")
+        ocp.solver("ipopt", {'expand': True})
         self.ocp = ocp
-        self.stages = [ocp.stage(t0=task.T0.value, T=task.Tf.value)] # no freetime for now
+        if Free_Time:
+            self.stages = [ocp.stage(t0=task.T0.value, T=FreeTime(task.Tf.value))]
+        else:
+            self.stages = [ocp.stage(t0=task.T0.value, T=task.Tf.value)] # no freetime for now
+        task.T0.value = self.stages[0].t0
+        task.Tf.value = self.stages[0].tf
         self.stage_tasks = [copy.deepcopy(task)]
         self._generate_task_ocp(0)
         self.stages[0].method(MultipleShooting(N=discretization_settings["horizon_steps"], M=1, intg='rk'))
 
         self.ocpfun = None
 
-    def append_task(self, task : TaskModel.Task, FreeTime, discretization_settings, exclude_continuity = [], include_continuity = [], generic_inter_stage_constraints = []):
+    def append_task(self, task : TaskModel.Task, Free_Time, discretization_settings, exclude_continuity = [], include_continuity = [], generic_inter_stage_constraints = []):
 
-        if FreeTime:
-            stage = self.tc.create_stage(horizon_steps=discretization_settings["horizon_steps"])
+        # if Free_Time:
+        #     stage = self.tc.create_stage(horizon_steps=discretization_settings["horizon_steps"])
+        # else:
+        #     stage = self.ocp.stage(t0=task.T0.value, T=task.Tf.value)
+        if Free_Time:
+            stage = self.ocp.stage(t0=task.T0.value, T=FreeTime(task.Tf.value))
         else:
-            stage = self.ocp.stage(t0=task.T0.value, T=task.Tf.value)
+            stage = self.ocp.stage(t0=task.T0.value, T=task.Tf.value) # no freetime for now
+        task.T0.value = stage.t0
+        task.Tf.value = stage.tf
+
         self.stages.append(stage)
         self.stage_tasks.append(copy.deepcopy(task))
         self._generate_task_ocp(len(self.stages) - 1)
