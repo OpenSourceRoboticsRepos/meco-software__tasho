@@ -7,21 +7,19 @@ from time import sleep
 from tasho import TaskModel
 from tasho.templates.P2P import P2P
 from tasho.templates.SE3_tunnel import SE3Tunnel
-from tasho.templates.Regularization import Regularization
-from tasho.Variable import Variable
 from robotsmeco import Robot as rob
 from tasho.OCPGenerator import OCPGenerator
 import numpy as np
 
 
 # Use the SIMULATE variable to enable simulation on PyBullet
-SIMULATE = False
+SIMULATE = True
 
-vel_limit = 0.5 #m/s
-acc_limit = 2.0 #m/s^2
+vel_limit = cs.DM(0.5) #m/s
+acc_limit = cs.DM(2.0) #m/s^2
 
-trans_tunnel_size = 0.02
-rot_tunnel_size = 5/3.14159/180
+trans_tunnel_size = cs.DM(0.02)
+rot_tunnel_size = cs.DM(30/3.14159/180)
 
 case = 1
 
@@ -34,29 +32,42 @@ if case == 1:
                         cs.horzcat(cs.DM([[0, 1, 0], [1, 0, 0], [0, 0, -1]]), 
                             cs.vertcat(0.6+z_p*cs.sin(s*(4*np.pi)), 0.0+a_p*cs.sin(s*(2*np.pi)), 0.25+a_p*cs.sin(s*(2*np.pi))*cs.cos(s*(2*np.pi)))), 
                         cs.DM([0, 0, 0, 1]).T)
-    goal_pose = Variable(robot.name, "goal_pose", "magic_number", (4,4), np.array(
-            [[-1, 0, 0, 0.6], [0, 1, 0, 0.35], [0, 0, -1, 0.25], [0, 0, 0, 1]]
-        ))
     q0 = [ 0.42280387,  1.56128753, -2.07387664,  1.1543891,   1.7809308,   2.03112421,
    4.02677039]
+    # np.random.random(10)
+    # q0 = np.random.random((7,1))
 
 
-tunnel_disembodiedEE = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
-    
+tunnel_floating_EE, _ = SE3Tunnel("contouring", SE3_path_fun, vel_limit, acc_limit, trans_tunnel_size, rot_tunnel_size)
+tunnel_floating_EE.write_task_graph("disembodied_tunnel", print_level=2)
+
 robot.set_joint_acceleration_limits(lb=-360*3.14159/180, ub=360*3.14159/180)
 ndof = robot.nq
-q_current = Variable(robot.name, "jointpos_init", 'magic_number', (ndof, 1), q0)
 
 # # Using the template to create the P2P task
-task_P2P = P2P(robot, link_name, goal_pose, q_current, 0.001)
+robot.set_joint_acceleration_limits(lb = -cs.MX(360*3.14159/18), ub = cs.MX(360*3.14159/18))
+task_P2P, _ = P2P(robot, link_name, 0.001)
+
+task_P2P.write_task_graph("before_removal", print_level=2)
+TaskModel.entity_accessible_by_name(task_P2P, tunnel_floating_EE)
 # Removing the goal pose of P2P because not relevant for tunnel-following
-task_P2P.remove_expression(goal_pose)
+task_P2P.remove_expression(task_P2P("EE_goal"))
+task_P2P.write_task_graph("after_removal", print_level=2)
 
 # Substituting the SE3_traj in tunnel-following with the fk_pose of the robot
-tunnel_disembodiedEE.substitute_expression(tunnel_disembodiedEE.variables['SE3_traj_contouring'], task_P2P.expressions["pose_7_kinova"])
+tunnel_task = TaskModel.compose("tunnel_following", tunnel_floating_EE, task_P2P)# .include_subtask(task_P2P)
 
-# Including task_P2P within to create the tunnel-following task
-tunnel_task = TaskModel.compose("lemniscate", "tunnel_following", tunnel_disembodiedEE, task_P2P)# .include_subtask(task_P2P)
+
+tunnel_task.write_task_graph("Composed tunnel task", print_level=2)
+
+# substitute the free SE(3) in SE3_tunnel with the robot end-effector pose
+tunnel_task.substitute_expression(tunnel_floating_EE("floating_EE"), task_P2P("pose_7"))
+
+# Including task_P2P within to create the tunnel-following tas
+tunnel_task.write_task_graph("after_sub.svg")
+
+tunnel_task.add_path_constraints((task_P2P('qd').T@task_P2P('qd')).objective())
+
 
 # Uncomment the following line to generate the task graph
 # tunnel_task.write_task_graph("tunnel_following.svg")
@@ -65,23 +76,38 @@ tunnel_task = TaskModel.compose("lemniscate", "tunnel_following", tunnel_disembo
 
 # Substituting a variable
 horizon_steps = 30
-horizon_period = 3
-OCP_gen = OCPGenerator(tunnel_task, False, {"time_period": horizon_period, "horizon_steps":horizon_steps})
-q_ocp = OCP_gen.stage_tasks[0].variables['q_'+robot.name].x
-OCP_gen.tc.set_initial(q_ocp, q0)
+horizon_period = 5
+tunnel_task.T0.value = horizon_period
+OCP_gen = OCPGenerator(tunnel_task, False, {"horizon_steps":horizon_steps})
+q_ocp = task_P2P('q')
+q0_ocp = task_P2P('q0')
 
-OCP_gen.tc.set_ocp_solver(
-    "ipopt", 
-    # {"ipopt":{"linear_solver":"ma27"}} 
-)
+OCP_gen.set_initial(q_ocp, q0)
+OCP_gen.set_value(q0_ocp, q0)
 
-OCP_gen.tc.solve_ocp()
+# OCP_gen.tc.set_ocp_solver(
+#     "ipopt", 
+#     {"ipopt":{"linear_solver":"ma27"}} 
+# )
+OCP_gen.solve()
 
-st = OCP_gen.stage_tasks[0]
+# from rockit import external_method
+# method = external_method('rockit_fatrop_plugin',N=30, intg='rk')
+# OCP_gen.stages[0].method(method)
+
+# OCP_gen.tc.solve_ocp()
+# meth = OCP_gen.tc.stages[0]._method
+# tc = OCP_gen.tc
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
+# # OCP_gen.tc.stages[0]._method.solve(OCP_gen.tc.stages[0])
+
+# st = OCP_gen.stage_tasks[0]
 # print(OCP_gen.tc.sol_sample(st.expressions['SE3_path_contouring'].x))
-t_grid, qsol = OCP_gen.tc.sol_sample(q_ocp)
+t_grid, qsol = OCP_gen.sol_sample(q_ocp)
 # print(qsol)
-t_grid, q_dot_sol = OCP_gen.tc.sol_sample(OCP_gen.stage_tasks[0].variables['qd_'+robot.name].x)
+t_grid, q_dot_sol = OCP_gen.sol_sample(task_P2P('qd'))
 
 
 if SIMULATE:
@@ -99,7 +125,7 @@ if SIMULATE:
     obj.resetJointState(robotID, joint_indices, q0)
 
     for i in range(horizon_steps + 1):
-        sleep(horizon_period*0.5/horizon_steps)
+        sleep(horizon_period/horizon_steps)
         obj.resetJointState(
             robotID, joint_indices, qsol[i]
         )
