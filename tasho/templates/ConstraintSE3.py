@@ -1,4 +1,3 @@
-from turtle import window_height
 from tasho.utils.geometry import rotmat_to_axisangle2, rotmat_to_axistimesangle
 import casadi as cs
 
