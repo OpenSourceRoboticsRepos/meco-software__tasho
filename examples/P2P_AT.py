@@ -59,7 +59,13 @@ OCP_gen = OCPGenerator(task_P2P, False, {"horizon_steps":HORIZON_STEPS})
 
 OCP_gen.ocp.solver(
             "ipopt", 
-            {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":2}}
+            {
+                "expand":True, 
+                "ipopt":{
+                    # "linear_solver" : "ma27", 
+                    "print_level" : 2
+                }
+            }
         )
 
 ####################################################

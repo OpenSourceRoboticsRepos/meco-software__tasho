@@ -40,7 +40,13 @@ if GENERATE_TASK_GRAPHS:
 
 ocp.ocp.solver(
             "ipopt", 
-            {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":5}}
+            {
+                "expand":True, 
+                "ipopt":{
+                    # "linear_solver" : "ma27", 
+                    "print_level" : 5
+                }
+            }
         )
 
 ocp.set_initial(EE_quat, get_random_quat())
