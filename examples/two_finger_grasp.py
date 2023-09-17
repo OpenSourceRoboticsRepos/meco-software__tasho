@@ -43,7 +43,7 @@ ocp.ocp.solver(
             {
                 "expand":True, 
                 "ipopt":{
-                    # "linear_solver" : "ma27", 
+                    # "linear_solver" : "ma27",
                     "print_level" : 5
                 }
             }

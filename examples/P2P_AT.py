@@ -44,7 +44,7 @@ robot.set_joint_acceleration_limits(lb = -MAX_JOINT_ACCELERATION, ub = MAX_JOINT
 ####################################################
 task_P2P, _ = P2P(robot, LINK_NUMBER, 1e-2)
 
-TM.entity_accessible_by_name(task_P2P)
+TashoTM.entity_accessible_by_name(task_P2P)
 
 if GENERATE_TASK_GRAPHS:
     task_P2P.write_task_graph("P2P_task_graph", print_level=2)
