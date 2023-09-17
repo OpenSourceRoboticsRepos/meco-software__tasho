@@ -1,12 +1,14 @@
 """
 New hello world examples that uses TaskModel.
 """
+import casadi as cs
+from rockit import Ocp, MultipleShooting
 
 import tasho
 from tasho.TaskModel import Task
 import tasho.TaskModel
 from tasho.OCPGenerator import OCPGenerator
-import casadi as cs
+
 
 #creating a task
 hello_task = Task("first")
@@ -25,7 +27,6 @@ OCP_gen = OCPGenerator(hello_task, False, {"horizon_steps":10})
 OCP_gen.solve()
 
 # Testing, move to tests folder
-from rockit import Ocp, MultipleShooting
 ocp = Ocp(t0 =0, T = 10)
 x1 = ocp.state()
 u = ocp.control()

@@ -1,3 +1,6 @@
+import casadi as cs
+import numpy as np
+
 from tasho.templates.Rectangle import Rectangle
 from tasho.templates.Cylinder import Cylinder
 from tasho.templates.pre_pinch_grasp_cylinder import antipodal_pregrasp_cylinder
@@ -7,8 +10,8 @@ from tasho.TaskModel import Task
 from tasho import TaskModel
 from tasho.utils.geometry import quat_to_rot, pose_from_rot_trans, get_random_pose, get_random_quat
 from tasho.OCPGenerator import OCPGenerator
-import casadi as cs
-import numpy as np
+
+GENERATE_TASK_GRAPHS = False
 
 grasp = Task("Two finger grasp")
 
@@ -32,7 +35,8 @@ ocp = OCPGenerator(grasp, False, {"horizon_steps":1})
 
 TaskModel.entity_accessible_by_name(grasp)
 
-grasp.write_task_graph("antipodal_grasp")
+if GENERATE_TASK_GRAPHS:
+    grasp.write_task_graph("antipodal_grasp")
 
 ocp.ocp.solver(
             "ipopt", 

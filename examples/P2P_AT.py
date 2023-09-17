@@ -2,158 +2,122 @@
 A simple point-to-point motion task
 """
 
-from time import sleep
-from tasho.templates.P2P import P2P
-import tasho.TaskModel as TM
-from robotsmeco import Robot as rob
-from tasho.OCPGenerator import OCPGenerator
+from time import sleep, time
 import numpy as np
-import casadi as cs
 
-# Use the SIMULATE variable to enable simulation on PyBullet
-SIMULATE = False
-case = 2
+from robotsmeco import Robot as rob
+import tasho.TaskModel as TashoTM
+from tasho.OCPGenerator import OCPGenerator
+from tasho.templates.P2P import P2P
 
 np.random.seed(1)
 
-if case == 1:
-    robot = rob.Robot("kinova")
-    link_name = 7
-    goal_pose = np.array(
-            [[0, 1, 0, 0.6], [1, 0, 0, 0.0], [0, 0, -1, 0.25], [0, 0, 0, 1]]
-        )
-    q0 = [0.13076655
- ,0.11693502
- ,0.25824743
- ,0.24766357
- ,0.65510748
- ,0.56128428
- ,0.0711551 ]   # q0 = np.random.random((7,1))
+# Use the SIMULATE_IN_PYBULLET variable to enable simulation on PyBullet
+SIMULATE_IN_PYBULLET = False
+GENERATE_TASK_GRAPHS = False
+USE_INITIAL_RANDOM_JOINT_CONF = True
 
-elif case == 2:
-    robot = rob.Robot("iiwa7")
-    link_name = 7
-    goal_pose = np.array(
-            [[0, 1, 0, 0.6], [0, 0, -1, 0.0], [-1, 0, 0, 0.4], [0, 0, 0, 1]]
-        )
-    q0 = [0.21207505,
- 0.72124042,
- 0.40348726,
- 0.19127458,
- 0.56500338,
- 0.92067654,
- 0.0725751 ,]
-    q0 = np.random.random((7,1))
-    
-# robot.name = ""
-max_joint_acc = 360*3.14159/180
-robot.set_joint_acceleration_limits(lb=cs.MX([-max_joint_acc]*robot.nq), ub=cs.MX([max_joint_acc]*robot.nq))
-ndof = robot.nq
+####################################################
+## Define the robot to use
+####################################################
+SELECTED_ROBOT = "kinova" 
+# SELECTED_ROBOT = "iiwa7"
 
-# Using the template to create the P2P task
-task_P2P, _ = P2P(robot, link_name, 1e-2)
+robot = rob.Robot(SELECTED_ROBOT)
+
+if SELECTED_ROBOT == "kinova":
+    LINK_NUMBER = 7
+    goal_pose = np.array([[0, 1, 0, 0.6], [1, 0, 0, 0.0], [0, 0, -1, 0.25], [0, 0, 0, 1]])
+    q0 = robot.generate_random_configuration() if USE_INITIAL_RANDOM_JOINT_CONF else [0.130766, 0.11693, 0.25825, 0.24766, 0.65511, 0.56128, 0.07155]
+
+elif SELECTED_ROBOT == "iiwa7":
+    LINK_NUMBER = 7
+    goal_pose = np.array([[0, 1, 0, 0.6], [0, 0, -1, 0.0], [-1, 0, 0, 0.4], [0, 0, 0, 1]])
+    q0 = robot.generate_random_configuration() if USE_INITIAL_RANDOM_JOINT_CONF else [0.21207, 0.72124, 0.40349, 0.19127, 0.56500, 0.92068, 0.07257]
+
+MAX_JOINT_ACCELERATION = 360*3.14159/180
+robot.set_joint_acceleration_limits(lb = -MAX_JOINT_ACCELERATION, ub = MAX_JOINT_ACCELERATION)
+
+
+####################################################
+## Use the P2P task template to set up the task
+####################################################
+task_P2P, _ = P2P(robot, LINK_NUMBER, 1e-2)
 
 TM.entity_accessible_by_name(task_P2P)
 
-task_P2P.write_task_graph("P2P_task_graph", print_level=2)
+if GENERATE_TASK_GRAPHS:
+    task_P2P.write_task_graph("P2P_task_graph", print_level=2)
 
-# Adjusting the regularization for better convergence
-#reg_jacc = task_P2P.constraint_expressions['reg_qdd_'+robot.name].change_weight(0.1)
-# task_P2P.add_path_constraints(Regularization(task_P2P.variables['qd_'+robot.name], 1))
+##########################################################################
+## Use Tasho's OCPGenerator to transcribe the task into an OCP formulation
+##########################################################################
+HORIZON_STEPS = 20
+HORIZON_PERIOD = 3.0
+task_P2P.T0.value = HORIZON_PERIOD
+OCP_gen = OCPGenerator(task_P2P, False, {"horizon_steps":HORIZON_STEPS})
 
-horizon_steps = 20
-horizon_period = 3.0
-task_P2P.T0.value = horizon_period
-OCP_gen = OCPGenerator(task_P2P, False, {"horizon_steps":horizon_steps})
-import time
-time_data = []
-failed_times = 0
-
-OCP_gen.set_value(task_P2P("EE_goal"), goal_pose)
 OCP_gen.ocp.solver(
             "ipopt", 
             {"expand":True, "ipopt":{"linear_solver":"ma27", "print_level":2}}
         )
-for i in range(10):
+
+####################################################
+## Define value of the EE_goal parameter
+####################################################
+OCP_gen.set_value(task_P2P("EE_goal"), goal_pose)
+
+#############################################################################
+## Simulate the OCP solution for multiple random initial joint configurations
+#############################################################################
+time_data = []
+failed_times = 0
+NUMBER_OF_SIMULATIONS = 10
+
+for i in range(NUMBER_OF_SIMULATIONS):
     try:
         OCP_gen.set_value(task_P2P("q0"), q0)
         OCP_gen.set_initial(task_P2P("q"), q0)
-        # print(q0)
 
-        #Use the HSL ma27 for faster solutions
-        
-        tic = time.time()
+        tic = time()
         OCP_gen.ocp.solve()
-        time_data.append(time.time() - tic)
-    except:
+        time_data.append(time() - tic)
+
+    except Exception:
         print("\n\n\n\nFailed. \n\n\n\n")
         failed_times += 1
+
     np.random.seed(i+2)
-    q0 = np.random.random((7,1))
-    
-print(f"failed times = {failed_times}")
-print(f"time average = {sum(time_data)/(1000-failed_times)} and list = {time_data}")
-# OCP_gen.tc.solve_ocp()
+    q0 = robot.generate_random_configuration()
+
+print(f"Failed times = {failed_times}")
+print(f"Time average = {sum(time_data)/(1000-failed_times)} and list = {time_data}\n\n")
+
+
+#############################################################################
+## Use the last random initial joint configuration to simulate in PyBullet
+#############################################################################
 OCP_gen.set_value(task_P2P("q0"), q0)
 OCP_gen.set_initial(task_P2P("q"), q0)
-print(q0)
 
-#Use the HSL ma27 for faster solutions
-# OCP_gen.tc.set_ocp_solver(
-#     "ipopt", 
-#     {"ipopt":{"linear_solver":"ma27"}}
-# )
+print(f"Initial joint configuration for final simulation: {q0}")
+
 sol = OCP_gen.solve()
 
-# method = external_method('rockit_fatrop_plugin',N=20, intg='rk')
-# OCP_gen.stages[0].method(method)
-# OCP_gen.tc.solve_ocp()
-# meth = OCP_gen.tc.stages[0]._method
-# tc = OCP_gen.tc
-# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-# tc.stages[0]._method.solver(p_global = meth.global_params_value, x0 = meth.x0, u0 = meth.u0)
-
-
-
-# OCP_gen.tc.stages[0]._method.solve()
-
+################################################
+## Post-process the solution
+################################################
 t_grid, qsol = OCP_gen.sol_sample(task_P2P("q"))
 t_grid, q_dot_sol = OCP_gen.sol_sample(task_P2P("qd"))
 
-# import a .mat file below
-# import scipy.io as sio
-# data = sio.loadmat('/home/ajay/qtraj7.mat')
-# if SIMULATE:
-#     # Visualization
-#     from tasho import WorldSimulator
-#     import pybullet as p
 
-#     obj = WorldSimulator.WorldSimulator()
-
-#     # Add robot to the world environment
-#     position = [0.0, 0.0, 0.0]
-#     orientation = [0.0, 0.0, 0.0, 1.0]
-#     robotID = obj.add_robot(position, orientation, robot.name)
-#     joint_indices = [0, 1, 2, 3, 4, 5, 6]
-
-#     obj.resetJointState(robotID, joint_indices, data['q_traj'][:, 0])
-#     # sleep(20)
-
-#     for i in range(2000):
-#         sleep(0.005)
-#         obj.resetJointState(
-#             robotID, joint_indices, data['q_traj'][:, i]
-#     )
-
-#     # sleep(0.001)
-#     obj.end_simulation()
-
-
-if SIMULATE:
+################################################
+## Simulate the optimal trajectory
+################################################
+if SIMULATE_IN_PYBULLET:
+    print("Simulating in PyBullet")
     # Visualization
     from tasho import WorldSimulator
-    import pybullet as p
 
     obj = WorldSimulator.WorldSimulator()
 
@@ -165,12 +129,11 @@ if SIMULATE:
 
     obj.resetJointState(robotID, joint_indices, q0)
 
-    for i in range(horizon_steps + 1):
-        sleep(horizon_period*0.5/horizon_steps)
+    for i in range(HORIZON_STEPS + 1):
+        sleep(HORIZON_PERIOD*0.5/HORIZON_STEPS)
         obj.resetJointState(
             robotID, joint_indices, qsol[i]
     )
 
     sleep(0.5)
     obj.end_simulation()
-
