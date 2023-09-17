@@ -1,10 +1,11 @@
 import unittest
-from tasho import robot as rb
-# from robotsmeco import Robot as rb
-from tasho import task_prototype_rockit as tp
 import numpy as np
 from math import inf
 import casadi as cs
+
+# from tasho import robot as rb
+from robotsmeco import Robot as rb
+from tasho import task_prototype_rockit as tp
 
 
 class TestRobot(unittest.TestCase):
@@ -185,49 +186,6 @@ class TestRobot(unittest.TestCase):
                 decimal = 10
             ), None
         )
-
-    def test_scqp(self):
-        # Kinova Gen3
-        rob_kinova = rb.Robot(name="kinova", analytical_derivatives=True, scqp=True)
-
-        # fwd_dyn = rob_kinova.fd
-        # J_fwd_dyn = rob_kinova.J_fd.expand()
-        # inv_dyn = rob_kinova.id
-        # J_inv_dyn = rob_kinova.J_id
-
-        # q_random = rob_kinova.generate_random_configuration()
-        # dq_random = rob_kinova.generate_random_configuration()
-        # tau_random = rob_kinova.generate_random_configuration()
-
-        # in_fd = fwd_dyn.sx_in()
-        # q = fwd_dyn.sx_in(0)
-        # dq = fwd_dyn.sx_in(1)
-        # tau = fwd_dyn.sx_in(2)
-        # out_fd = [cs.jacobian(fwd_dyn(q, dq, tau),cs.vertcat(q,dq,tau))]
-        # fd_jacobian = cs.Function('fd_Jacobian', in_fd, out_fd).expand()
-
-        # in_id = inv_dyn.sx_in()
-        # q = inv_dyn.sx_in(0)
-        # dq = inv_dyn.sx_in(1)
-        # ddq = inv_dyn.sx_in(2)
-        # out_id = [cs.jacobian(inv_dyn(q, dq, ddq),cs.vertcat(q,dq,ddq))]
-        # id_jacobian = cs.Function('id_Jacobian', in_id, out_id).expand()
-
-        # self.assertEqual(
-        #     np.testing.assert_almost_equal(
-        #         fd_jacobian(q_random, dq_random, tau_random).full(),
-        #         J_fwd_dyn(q_random, dq_random, tau_random).full(),
-        #         decimal = 10
-        #     ), None
-        # )
-
-        # self.assertEqual(
-        #     np.testing.assert_almost_equal(
-        #         id_jacobian(q_random, dq_random, tau_random).full(),
-        #         J_inv_dyn(q_random, dq_random, tau_random).full(),
-        #         decimal = 10
-        #     ), None
-        # )
 
 
 
