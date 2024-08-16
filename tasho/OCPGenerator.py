@@ -21,7 +21,7 @@ class OCPGenerator:
         #     self.tc = tp.task_context(time = discretization_settings["time_period"], horizon_steps=discretization_settings["horizon_steps"])
         
         ocp = Ocp()
-        ocp.solver("ipopt", {'expand': True})
+        ocp.solver("ipopt", {'expand': True, "error_on_fail":True})
         self.ocp = ocp
         if Free_Time:
             self.stages = [ocp.stage(t0=task.T0.value, T=FreeTime(task.Tf.value))]
@@ -245,11 +245,17 @@ class OCPGenerator:
         # print(self.stage_tasks[2]._parameters)
 
         ## Save all parameters
-        for s in self.stage_tasks[0]._parameters.keys():
+        all_params = set()
+        for i in range(len(self.stages)):
+            all_params.update(self.stage_tasks[i]._parameters.keys())
+
+        for s in all_params:
             # parameters_stages = []
             for i in range(len(self.stages)):
                 task = self.stage_tasks[i]
                 stage = self.stages[i]
+                if s not in task._expressions:
+                    pass
                 
                 # Check that the parameter exists in this stage
                 if s in task._expressions:

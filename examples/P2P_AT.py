@@ -13,7 +13,7 @@ from tasho.templates.P2P import P2P
 np.random.seed(1)
 
 # Use the SIMULATE_IN_PYBULLET variable to enable simulation on PyBullet
-SIMULATE_IN_PYBULLET = False
+SIMULATE_IN_PYBULLET = True
 GENERATE_TASK_GRAPHS = False
 USE_INITIAL_RANDOM_JOINT_CONF = True
 

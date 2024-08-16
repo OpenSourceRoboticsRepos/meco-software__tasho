@@ -32,7 +32,41 @@ def  quat_to_rot( q ):
     	    cs.horzcat(q13 + q02,   q23 - q01,   q0s+q3s-0.5)
     )
 
-    return E
+    return E.T
+
+def rot_to_quat(R):
+    # https://answers.ros.org/question/388140/converting-a-rotation-matrix-to-quaternions-in-python/
+    # Cannot use with casadi symbolic objects
+    #q0 = qw
+    t = R[0,0] + R[1,1] + R[2,2]
+    q = cs.DM(4,1)
+    if(t > 0):
+        t = cs.sqrt(t + 1)
+        q[0] = 0.5 * t
+        t = 0.5/t
+        q[1] = (R[2,1] - R[1,2]) * t
+        q[2] = (R[0,2] - R[2,0]) * t
+        q[3] = (R[1,0] - R[0,1]) * t
+
+    else:
+        i = 0
+        if (R[1,1] > R[0,0]):
+            i = 1
+        if (R[2,2] > R[i,i]):
+            i = 2
+        j = (i+1)%3
+        k = (j+1)%3
+
+        t = np.sqrt(R[i,i] - R[j,j] - R[k,k] + 1)
+        q[i] = 0.5 * t
+        t = 0.5 / t
+        w = (R[k,j] - R[j,k]) * t
+        q[j] = (R[j,i] + R[i,j]) * t
+        q[k] = (R[k,i] + R[i,k]) * t
+
+        q = cs.vcat([w, q[0:3]])
+
+    return q
 
 def pose_from_rot_trans(rot, trans):
 
