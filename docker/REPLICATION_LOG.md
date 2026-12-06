@@ -4,13 +4,13 @@ year: 2022
 repo: meco-software__tasho
 url: https://gitlab.kuleuven.be/meco-software/tasho
 commit: b10d1ae
-paper: Tasho: A Python Toolbox for Rapid Prototyping and Deployment of Optimal Control Problem-Based Complex Robot Motion Skills
+paper: "Tasho: A Python Toolbox for Rapid Prototyping and Deployment of Optimal Control Problem-Based Complex Robot Motion Skills"
 languages: Python, Jupyter Notebook
 ros: none
 upstream_docker: none
 replication_files: CLAUDE.md, Dockerfile, docker/demo/run_demo.sh, docker/demo/run_examples.py
 base_image: python:3.8-slim-bookworm
-gpu_required: no
+gpu_required: "no"
 data: bundled (robot models in repo + robot-models-meco v0.0.1 cloned at build)
 demo: pytest (29 unit tests) + 5 bundled examples headless (hello world, Kinova P2P, SE(3) tunnel following, multi-stage bouncing ball, closed-loop MPC pick-up of a moving cube in PyBullet DIRECT) with IPOPT status, solve time and constraint-violation checks
 run_command: docker build --progress=plain -t osrr/meco-software__tasho:demo . && docker run --rm --name osrr_tasho osrr/meco-software__tasho:demo
@@ -20,7 +20,7 @@ fixes: pin era versions (casadi 3.5.5, rockit-meco 0.1.30, robotsmeco v0.0.1, py
 image_size: 1.59 GB
 build_minutes: 4
 work_minutes: 40
-date: 2026-12-05
+date: "2026-12-05"
 ---
 
 ## Summary
