@@ -87,7 +87,8 @@ satisfying all hard constraints. Headless, CPU-only, ~10 s total runtime.
 ## How to reproduce
 
 ```bash
-cd /data/ecervera/OSRR/IROS/2022/repos/meco-software__tasho
+git clone -b osrr-replication https://github.com/OpenSourceRoboticsRepos/meco-software__tasho.git
+cd meco-software__tasho
 docker build --progress=plain -t osrr/meco-software__tasho:demo .
 docker run --rm --name osrr_tasho osrr/meco-software__tasho:demo
 # only tests / only examples
